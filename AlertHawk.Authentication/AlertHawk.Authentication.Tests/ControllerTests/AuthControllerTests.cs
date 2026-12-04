@@ -6,7 +6,6 @@ using AlertHawk.Authentication.Domain.Entities;
 using AlertHawk.Authentication.Tests.Builders;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Configuration;
 using Moq;
 
 namespace AlertHawk.Authentication.Tests.ControllerTests;
@@ -15,17 +14,13 @@ public class AuthControllerTests
 {
     private readonly Mock<IUserService> _mockUserService;
     private readonly Mock<IJwtTokenService> _mockJwtTokenService;
-    private readonly Mock<IConfiguration> _mockConfiguration;
     private readonly AuthController _controller;
-    private readonly Mock<IUsersMonitorGroupService> _mockUsersGroupService;
 
     public AuthControllerTests()
     {
         _mockUserService = new Mock<IUserService>();
         _mockJwtTokenService = new Mock<IJwtTokenService>();
-        _mockConfiguration = new Mock<IConfiguration>();
-        _mockUsersGroupService = new Mock<IUsersMonitorGroupService>();
-        _controller = new AuthController(_mockUserService.Object, _mockJwtTokenService.Object, _mockConfiguration.Object, _mockUsersGroupService.Object)
+        _controller = new AuthController(_mockUserService.Object, _mockJwtTokenService.Object)
         {
             ControllerContext = new ControllerContext
             {
@@ -157,100 +152,5 @@ public class AuthControllerTests
         // Assert
         Assert.IsType<BadRequestObjectResult>(response);
         Environment.SetEnvironmentVariable("ENABLED_LOGIN_AUTH", "true");
-    }
-    
-    [Fact]
-    public async Task PostUserAuth_AzureMobileAuth_ReturnsOkResultWithToken()
-    {
-        // Arrange
-        var apikey = "your_auth_api_key";
-        var userAuth = new AzureAuth
-        {
-            Email = "user@user.com",
-            ApiKey = apikey
-        };
-
-        var expectedValue = apikey;
-        var mockSection = new Mock<IConfigurationSection>();
-        mockSection.Setup(s => s.Value).Returns(expectedValue);
-        _mockConfiguration.Setup(c => c.GetSection("MOBILE_API_KEY")).Returns(mockSection.Object);
-        
-        var user = new UsersBuilder().WithUserEmailAndAdminIsFalse("");
-        var token = "test_token";
-        _mockUserService.Setup(x => x.GetByEmail(It.IsAny<string>())).ReturnsAsync(user);
-        _mockJwtTokenService.Setup(x => x.GenerateToken(It.IsAny<UserDto>())).Returns(token);
-
-        // Act
-        var result = await _controller.AzureMobileAuth(userAuth);
-
-        // Assert
-        var okResult = Assert.IsType<OkObjectResult>(result);
-        var returnedToken =
-            Assert.IsType<string>(okResult.Value?.GetType().GetProperty("token")?.GetValue(okResult.Value));
-        Assert.Equal(token, returnedToken);
-    }
-    
-    [Fact]
-    public async Task PostUserAuth_AzureMobileAuth_ReturnsBadRequestInvalidApiToken()
-    {
-        // Arrange
-        var apikey = "your_auth_api_key";
-        var invalidKey = "invalidkey";
-       
-        var userAuth = new AzureAuth
-        {
-            Email = "user@user.com",
-            ApiKey = invalidKey
-        };
-
-        var expectedValue = apikey;
-        var mockSection = new Mock<IConfigurationSection>();
-        mockSection.Setup(s => s.Value).Returns(expectedValue);
-        
-        _mockConfiguration.Setup(c => c.GetSection("MOBILE_API_KEY")).Returns(mockSection.Object);
-        
-        var user = new UsersBuilder().WithUserEmailAndAdminIsFalse("");
-        var token = "test_token";
-        _mockUserService.Setup(x => x.GetByEmail(It.IsAny<string>())).ReturnsAsync(user);
-        _mockJwtTokenService.Setup(x => x.GenerateToken(It.IsAny<UserDto>())).Returns(token);
-
-        // Act
-        var result = await _controller.AzureMobileAuth(userAuth);
-
-        // Assert
-        var badRequestResult = Assert.IsType<BadRequestObjectResult>(result);
-        var message = Assert.IsType<Message>(badRequestResult.Value);
-        Assert.Equal("Invalid API key.", message.Content);
-    }
-    
-    [Fact]
-    public async Task PostUserAuth_AzureMobileAuth_ReturnsBadRequestInvalidUser()
-    {
-        // Arrange
-        var apikey = "your_auth_api_key";
-        var invalidKey = "invalidkey";
-       
-        var userAuth = new AzureAuth
-        {
-            Email = "user@user.com",
-            ApiKey = invalidKey
-        };
-
-        var expectedValue = apikey;
-        var mockSection = new Mock<IConfigurationSection>();
-        mockSection.Setup(s => s.Value).Returns(expectedValue);
-        
-        _mockConfiguration.Setup(c => c.GetSection("MOBILE_API_KEY")).Returns(mockSection.Object);
-        
-        var token = "test_token";
-        _mockJwtTokenService.Setup(x => x.GenerateToken(It.IsAny<UserDto>())).Returns(token);
-
-        // Act
-        var result = await _controller.AzureMobileAuth(userAuth);
-
-        // Assert
-        var badRequestResult = Assert.IsType<BadRequestObjectResult>(result);
-        var message = Assert.IsType<Message>(badRequestResult.Value);
-        Assert.Equal("Invalid API key.", message.Content);
     }
 }

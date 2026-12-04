@@ -48,7 +48,6 @@ Under `auth.env` in `values.yaml`. See also [Authentication](/authentication/#en
 | `smtpPassword` | SMTP password |
 | `smtpFrom` | From email address |
 | `enableSsl` | Use SSL for SMTP (`true` / `false`) |
-| `MOBILE_API_KEY` | API key for mobile Azure auth |
 | `Sentry__*`, `SwaggerUICredentials__*`, `Jwt__*`, `Logging__*`, `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT` | As in Common |
 
 ---
@@ -196,7 +195,6 @@ auth:
     Logging__LogLevel__Default: Warning
     Logging__LogLevel__Microsoft.IdentityModel.LoggingExtensions.IdentityLoggerAdapter: Critical
     DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "false"
-    MOBILE_API_KEY: "your_mobile_api_key"
 ```
 
 Replace placeholders and secrets with your actual values.

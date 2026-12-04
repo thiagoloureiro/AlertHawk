@@ -49,12 +49,6 @@ These variables are used when running the Authentication service (e.g. via Helm 
 | `Jwt__Issuers` | Comma-separated list of valid issuers |
 | `Jwt__Audiences` | Comma-separated list of valid audiences |
 
-### Mobile / API key
-
-| Variable | Description |
-|----------|-------------|
-| `MOBILE_API_KEY` | API key required for mobile Azure auth (`POST /auth/api/Auth/azure`) |
-
 ### SMTP (password reset / email)
 
 | Variable | Description |
@@ -99,7 +93,6 @@ These variables are used when running the Authentication service (e.g. via Helm 
 | Variable | Description | Default |
 |----------|-------------|--------|
 | `ENABLED_LOGIN_AUTH` | Enable username/password login and related endpoints | `true`; set to `false` to disable login, create, reset password, update password |
-| `DEMO_MODE` | When `true`, new users from Azure mobile auth get a default monitor group (e.g. group 24) | `false` |
 | `BLOCKED_DOMAINS` | Comma-separated email domains; users whose UPN/email ends with `@<domain>` get 403 | Optional |
 
 ---
@@ -112,7 +105,6 @@ All controllers live under the base path **`/auth/api`**. Authentication uses **
 
 | Method | Route | Auth | Description |
 |--------|--------|------|-------------|
-| `POST` | `/auth/api/Auth/azure` | None | Get JWT for mobile app; body: `{ "email", "apiKey" }`; `apiKey` must match `MOBILE_API_KEY`. Creates user if not exists. |
 | `POST` | `/auth/api/Auth/refreshToken` | Bearer | Refresh JWT using current token. |
 | `POST` | `/auth/api/Auth/login` | None | Username/password login; returns JWT. Disabled when `ENABLED_LOGIN_AUTH=false`. |
 
@@ -207,7 +199,6 @@ auth:
     Logging__LogLevel__Default: Warning
     Logging__LogLevel__Microsoft.IdentityModel.LoggingExtensions.IdentityLoggerAdapter: Critical
     DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: false
-    MOBILE_API_KEY: your_auth_api_key
 ```
 
 Adjust values (especially secrets and connection strings) for your environment.
