@@ -21,9 +21,10 @@ Used by **auth**, **monitoring**, **notification**, **metrics-api**, and **finop
 | `AzureAd__TenantId` | Azure AD tenant ID |
 | `AzureAd__ClientSecret` | Azure AD client secret |
 | `AzureAd__Instance` | Azure AD instance URL (e.g. `https://login.microsoftonline.com/`) |
-| `Jwt__Key` | JWT signing key |
+| `Jwt__Key` | JWT signing key. Rotate to invalidate existing JWTs. |
 | `Jwt__Issuers` | Comma-separated JWT issuers |
 | `Jwt__Audiences` | Comma-separated JWT audiences |
+| `Jwt__ExpiryHours` | JWT lifetime in hours (default `24`) |
 | `Logging__LogLevel__Default` | Default log level (e.g. `Warning`) |
 | `Logging__LogLevel__Microsoft.IdentityModel.LoggingExtensions.IdentityLoggerAdapter` | Identity logger level (e.g. `Critical`) |
 | `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT` | .NET globalization (`false` recommended) |

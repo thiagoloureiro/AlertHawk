@@ -45,9 +45,10 @@ These variables are used when running the Authentication service (e.g. via Helm 
 
 | Variable | Description |
 |----------|-------------|
-| `Jwt__Key` | Secret key used to sign/validate JWT tokens |
+| `Jwt__Key` | Secret key used to sign/validate JWT tokens. Rotate this to immediately invalidate existing JWTs. |
 | `Jwt__Issuers` | Comma-separated list of valid issuers |
 | `Jwt__Audiences` | Comma-separated list of valid audiences |
+| `Jwt__ExpiryHours` | JWT lifetime in hours | Default `24`. Clients should call `POST /auth/api/Auth/refreshToken` before expiry. |
 
 ### SMTP (password reset / email)
 
