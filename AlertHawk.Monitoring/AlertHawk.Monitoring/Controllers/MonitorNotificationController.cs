@@ -9,13 +9,16 @@ namespace AlertHawk.Monitoring.Controllers
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
-    public class MonitorNotificationController : ControllerBase
+    public class MonitorNotificationController : MonitoringControllerBase
     {
         private readonly IMonitorNotificationService _monitorNotificationService;
+        private readonly IMonitorAccessService _monitorAccessService;
 
-        public MonitorNotificationController(IMonitorNotificationService monitorNotificationService)
+        public MonitorNotificationController(IMonitorNotificationService monitorNotificationService,
+            IMonitorAccessService monitorAccessService)
         {
             _monitorNotificationService = monitorNotificationService;
+            _monitorAccessService = monitorAccessService;
         }
 
         [SwaggerOperation(Summary = "Retrieves a List of all Notifications by Monitor")]
@@ -23,6 +26,11 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpGet("monitorNotifications/{id}")]
         public async Task<IActionResult> GetMonitorNotification(int id)
         {
+            if (!await _monitorAccessService.CanAccessMonitor(JwtToken, id))
+            {
+                return AccessDenied();
+            }
+
             var result = await _monitorNotificationService.GetMonitorNotifications(id);
             return Ok(result);
         }
@@ -32,6 +40,11 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpPost("addMonitorNotification")]
         public async Task<IActionResult> AddMonitorNotification([FromBody] MonitorNotification monitorNotification)
         {
+            if (!await _monitorAccessService.CanAccessMonitor(JwtToken, monitorNotification.MonitorId))
+            {
+                return AccessDenied();
+            }
+
             var notifications = await _monitorNotificationService.GetMonitorNotifications(monitorNotification.MonitorId);
 
             if (notifications.Any(x => x.NotificationId == monitorNotification.NotificationId))
@@ -48,6 +61,11 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpPost("removeMonitorNotification")]
         public async Task<IActionResult> RemoveMonitorNotification([FromBody] MonitorNotification monitorNotification)
         {
+            if (!await _monitorAccessService.CanAccessMonitor(JwtToken, monitorNotification.MonitorId))
+            {
+                return AccessDenied();
+            }
+
             await _monitorNotificationService.RemoveMonitorNotification(monitorNotification);
             return Ok();
         }
@@ -58,6 +76,11 @@ namespace AlertHawk.Monitoring.Controllers
         public async Task<IActionResult> AddMonitorGroupNotification(
             [FromBody] MonitorGroupNotification monitorGroupNotification)
         {
+            if (!await _monitorAccessService.CanAccessGroup(JwtToken, monitorGroupNotification.MonitorGroupId))
+            {
+                return AccessDenied();
+            }
+
             await _monitorNotificationService.AddMonitorGroupNotification(monitorGroupNotification);
             return Ok();
         }
@@ -68,6 +91,11 @@ namespace AlertHawk.Monitoring.Controllers
         public async Task<IActionResult> RemoveMonitorGroupNotification(
             [FromBody] MonitorGroupNotification monitorGroupNotification)
         {
+            if (!await _monitorAccessService.CanAccessGroup(JwtToken, monitorGroupNotification.MonitorGroupId))
+            {
+                return AccessDenied();
+            }
+
             await _monitorNotificationService.RemoveMonitorGroupNotification(monitorGroupNotification);
             return Ok();
         }

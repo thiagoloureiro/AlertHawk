@@ -1,6 +1,5 @@
 ﻿using AlertHawk.Monitoring.Domain.Entities;
 using AlertHawk.Monitoring.Domain.Interfaces.Services;
-using AlertHawk.Monitoring.Infrastructure.Utils;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
@@ -10,13 +9,16 @@ namespace AlertHawk.Monitoring.Controllers
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
-    public class MonitorAlertController : ControllerBase
+    public class MonitorAlertController : MonitoringControllerBase
     {
         private readonly IMonitorAlertService _monitorAlertService;
+        private readonly IMonitorAccessService _monitorAccessService;
 
-        public MonitorAlertController(IMonitorAlertService monitorAlertService)
+        public MonitorAlertController(IMonitorAlertService monitorAlertService,
+            IMonitorAccessService monitorAccessService)
         {
             _monitorAlertService = monitorAlertService;
+            _monitorAccessService = monitorAccessService;
         }
 
         [SwaggerOperation(Summary = "Retrieves a list of Monitor Alerts")]
@@ -24,10 +26,15 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpGet("monitorAlerts/{monitorId}/{days}")]
         public async Task<IActionResult> GetMonitorAlerts(int? monitorId = 0, int? days = 30, MonitorEnvironment? environment = MonitorEnvironment.All)
         {
-            var jwtToken = TokenUtils.GetJwtToken(Request.Headers["Authorization"].ToString());
+            var jwtToken = JwtToken;
             if (jwtToken == null)
             {
                 return BadRequest("Invalid Token");
+            }
+
+            if (monitorId > 0 && !await _monitorAccessService.CanAccessMonitor(jwtToken, monitorId.Value))
+            {
+                return AccessDenied();
             }
 
             var result = await _monitorAlertService.GetMonitorAlerts(monitorId, days, environment, jwtToken);
@@ -39,10 +46,15 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpGet("monitorAlerts/{monitorId}/{days}/{environment}")]
         public async Task<IActionResult> GetMonitorAlertsByEnvironment(int? monitorId = 0, int? days = 30, MonitorEnvironment? environment = MonitorEnvironment.All)
         {
-            var jwtToken = TokenUtils.GetJwtToken(Request.Headers["Authorization"].ToString());
+            var jwtToken = JwtToken;
             if (jwtToken == null)
             {
                 return BadRequest("Invalid Token");
+            }
+
+            if (monitorId > 0 && !await _monitorAccessService.CanAccessMonitor(jwtToken, monitorId.Value))
+            {
+                return AccessDenied();
             }
 
             var result = await _monitorAlertService.GetMonitorAlerts(monitorId, days, environment, jwtToken);
@@ -55,10 +67,15 @@ namespace AlertHawk.Monitoring.Controllers
         public async Task<IActionResult> GetMonitorAlertsReport(int? monitorId = 0, int? days = 30, MonitorEnvironment? environment = MonitorEnvironment.All,
             ReportType reportType = ReportType.Excel)
         {
-            var jwtToken = TokenUtils.GetJwtToken(Request.Headers["Authorization"].ToString());
+            var jwtToken = JwtToken;
             if (jwtToken == null)
             {
                 return BadRequest("Invalid Token");
+            }
+
+            if (monitorId > 0 && !await _monitorAccessService.CanAccessMonitor(jwtToken, monitorId.Value))
+            {
+                return AccessDenied();
             }
 
             var stream = await _monitorAlertService.GetMonitorAlertsReport(monitorId, days, jwtToken, environment, reportType);
@@ -78,10 +95,15 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpGet("monitorAlertsByMonitorGroup/{monitorGroupId}/{days}")]
         public async Task<IActionResult> GetMonitorAlertsByMonitorGroup(int monitorGroupId = 0, int? days = 30, MonitorEnvironment? environment = MonitorEnvironment.All)
         {
-            var jwtToken = TokenUtils.GetJwtToken(Request.Headers["Authorization"].ToString());
+            var jwtToken = JwtToken;
             if (jwtToken == null)
             {
                 return BadRequest("Invalid Token");
+            }
+
+            if (!await _monitorAccessService.CanAccessGroup(jwtToken, monitorGroupId))
+            {
+                return AccessDenied();
             }
 
             var result = await _monitorAlertService.GetMonitorAlertsByMonitorGroup(monitorGroupId, days, environment, jwtToken);

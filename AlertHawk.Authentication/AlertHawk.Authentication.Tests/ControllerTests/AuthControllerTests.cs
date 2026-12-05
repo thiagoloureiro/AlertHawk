@@ -33,6 +33,7 @@ public class AuthControllerTests
     public async Task PostUserAuth_ValidCredentials_ReturnsOkResultWithToken()
     {
         // Arrange
+        Environment.SetEnvironmentVariable("ENABLED_LOGIN_AUTH", "true");
         var userAuth = new UsersBuilder().WithUserAuth();
         var user = new UsersBuilder().WithUserEmailAndAdminIsFalse("");
         var token = "test_token";
@@ -53,6 +54,7 @@ public class AuthControllerTests
     public async Task PostUserAuth_InvalidCredentials_ReturnsBadRequest()
     {
         // Arrange
+        Environment.SetEnvironmentVariable("ENABLED_LOGIN_AUTH", "true");
         var userAuth = new UsersBuilder().WithUserAuth();
         _mockUserService.Setup(x => x.Login(It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync(It.IsAny<UserDto>());
 
@@ -71,6 +73,7 @@ public class AuthControllerTests
     public async Task PostUserAuth_ExceptionThrown_ReturnsInternalServerError()
     {
         // Arrange
+        Environment.SetEnvironmentVariable("ENABLED_LOGIN_AUTH", "true");
         var userAuth = new UsersBuilder().WithUserAuth();
         _mockUserService.Setup(x => x.Login(It.IsAny<string>(), It.IsAny<string>()))
             .ThrowsAsync(new Exception("Test exception"));
@@ -91,8 +94,10 @@ public class AuthControllerTests
         // Arrange
         var token = "validToken";
         var user = new UserDto(Id: Guid.NewGuid(), Username: "testuser", Email: "user@user.com", IsAdmin: false);
+        System.Security.Claims.ClaimsPrincipal? principal = null;
 
-        _mockUserService.Setup(us => us.GetUserByToken(It.IsAny<string>())).ReturnsAsync(user);
+        _mockJwtTokenService.Setup(js => js.TryValidateToken("validJwtToken", true, out principal)).Returns(true);
+        _mockUserService.Setup(us => us.GetUserByToken("validJwtToken")).ReturnsAsync(user);
         _mockJwtTokenService.Setup(js => js.GenerateToken(It.IsAny<UserDto>())).Returns(token);
         _controller.HttpContext.Request.Headers["Authorization"] = "Bearer validJwtToken";
 
@@ -108,9 +113,9 @@ public class AuthControllerTests
     public async Task RefreshUserToken_InvalidToken_ReturnsBadRequest()
     {
         // Arrange
+        System.Security.Claims.ClaimsPrincipal? principal = null;
         _controller.HttpContext.Request.Headers["Authorization"] = "Bearer invalidJwtToken";
-
-        _mockUserService.Setup(us => us.GetUserByToken(It.IsAny<string>())).ReturnsAsync(It.IsAny<UserDto>());
+        _mockJwtTokenService.Setup(js => js.TryValidateToken("invalidJwtToken", true, out principal)).Returns(false);
 
         // Act
         var result = await _controller.RefreshUserToken();
@@ -120,14 +125,16 @@ public class AuthControllerTests
         Assert.Equal(StatusCodes.Status400BadRequest, badRequestResult.StatusCode);
         var response = Assert.IsType<Message>(badRequestResult.Value);
         Assert.Equal("Invalid token.", response.Content);
+        _mockUserService.Verify(us => us.GetUserByToken(It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
     public async Task RefreshUserToken_ExceptionThrown_ReturnsInternalServerError()
     {
         // Arrange
+        System.Security.Claims.ClaimsPrincipal? principal = null;
         _controller.HttpContext.Request.Headers["Authorization"] = "Bearer validJwtToken";
-
+        _mockJwtTokenService.Setup(js => js.TryValidateToken("validJwtToken", true, out principal)).Returns(true);
         _mockUserService.Setup(us => us.GetUserByToken(It.IsAny<string>())).ThrowsAsync(new Exception());
 
         // Act
@@ -143,14 +150,16 @@ public class AuthControllerTests
     [Fact]
     public async Task PostUserAuth_DisabledAuth_ReturnsBadRequest()
     {
-        // Arrange
-        Environment.SetEnvironmentVariable("ENABLED_LOGIN_AUTH", "false");
-
-        // Act
-        var response = await _controller.PostUserAuth(new UserAuth());
-
-        // Assert
-        Assert.IsType<BadRequestObjectResult>(response);
-        Environment.SetEnvironmentVariable("ENABLED_LOGIN_AUTH", "true");
+        var previous = Environment.GetEnvironmentVariable("ENABLED_LOGIN_AUTH");
+        try
+        {
+            Environment.SetEnvironmentVariable("ENABLED_LOGIN_AUTH", "false");
+            var response = await _controller.PostUserAuth(new UserAuth());
+            Assert.IsType<BadRequestObjectResult>(response);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("ENABLED_LOGIN_AUTH", previous);
+        }
     }
 }

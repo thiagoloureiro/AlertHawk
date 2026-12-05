@@ -1,3 +1,4 @@
+using AlertHawk.Metrics.API.Authentication;
 using AlertHawk.Metrics.API.Models;
 using AlertHawk.Metrics.API.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -27,7 +28,7 @@ public class EventsController : ControllerBase
     /// <param name="request">Kubernetes event data</param>
     /// <returns>Success status</returns>
     [HttpPost]
-    [AllowAnonymous]
+    [Authorize(Policy = MetricsPolicies.Write)]
     public async Task<ActionResult> WriteKubernetesEvent([FromBody] KubernetesEventRequest request)
     {
         try

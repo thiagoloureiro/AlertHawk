@@ -62,6 +62,15 @@ if (string.IsNullOrWhiteSpace(clusterName))
 
 var clusterEnvironment = Environment.GetEnvironmentVariable("CLUSTER_ENVIRONMENT") ?? "PROD";
 
+var apiKey = Environment.GetEnvironmentVariable("METRICS_API_KEY")
+    ?? Environment.GetEnvironmentVariable("ApiKey");
+if (string.IsNullOrWhiteSpace(apiKey))
+{
+    Log.Fatal("METRICS_API_KEY (or ApiKey) environment variable is required but not set!");
+    Log.Fatal("It must match the ApiKey configured on the Metrics API.");
+    Environment.Exit(1);
+}
+
 var collectLogs = Environment.GetEnvironmentVariable("COLLECT_LOGS");
 var isLogCollectionEnabled = !string.IsNullOrWhiteSpace(collectLogs) && 
                               collectLogs.Equals("true", StringComparison.OrdinalIgnoreCase);
@@ -74,7 +83,7 @@ Log.Information("Log collection: {Status}", isLogCollectionEnabled ? "Enabled" :
 Log.Information("Press Ctrl+C to stop...");
 
 // Initialize API client
-using var apiClient = new MetricsApiClient(apiBaseUrl, clusterName, clusterEnvironment);
+using var apiClient = new MetricsApiClient(apiBaseUrl, clusterName, clusterEnvironment, apiKey);
 
 var config = KubernetesClientConfiguration.InClusterConfig();
 var client = new Kubernetes(config);

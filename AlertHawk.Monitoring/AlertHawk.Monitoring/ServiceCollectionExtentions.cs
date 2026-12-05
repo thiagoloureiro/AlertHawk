@@ -21,6 +21,7 @@ namespace AlertHawk.Monitoring
             services.AddTransient<IMonitorReportService, MonitorReportService>();
             services.AddTransient<IMonitorNotificationService, MonitorNotificationService>();
             services.AddTransient<IMonitorHistoryService, MonitorHistoryService>();
+            services.AddScoped<IMonitorAccessService, MonitorAccessService>();
 
             return services;
         }

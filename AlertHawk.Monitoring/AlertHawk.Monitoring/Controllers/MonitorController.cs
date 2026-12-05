@@ -3,33 +3,35 @@ using AlertHawk.Authentication.Domain.Custom;
 using AlertHawk.Monitoring.Domain.Classes;
 using AlertHawk.Monitoring.Domain.Entities;
 using AlertHawk.Monitoring.Domain.Interfaces.Services;
-using AlertHawk.Monitoring.Infrastructure.Utils;
+using AlertHawk.Monitoring.Infrastructure.MonitorRunner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
 using Swashbuckle.AspNetCore.Annotations;
 using System.Text;
-using k8s;
 
 namespace AlertHawk.Monitoring.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
-    public class MonitorController : ControllerBase
+    public class MonitorController : MonitoringControllerBase
     {
         private readonly IMonitorService _monitorService;
         private readonly IMonitorAgentService _monitorAgentService;
         private readonly IMonitorGroupService _monitorGroupService;
         private readonly Domain.Interfaces.Repositories.ISystemConfigurationRepository _systemConfigurationRepository;
+        private readonly IMonitorAccessService _monitorAccessService;
 
         public MonitorController(IMonitorService monitorService, IMonitorAgentService monitorAgentService,
-            IMonitorGroupService monitorGroupService, Domain.Interfaces.Repositories.ISystemConfigurationRepository systemConfigurationRepository)
+            IMonitorGroupService monitorGroupService, Domain.Interfaces.Repositories.ISystemConfigurationRepository systemConfigurationRepository,
+            IMonitorAccessService monitorAccessService)
         {
             _monitorService = monitorService;
             _monitorAgentService = monitorAgentService;
             _monitorGroupService = monitorGroupService;
             _systemConfigurationRepository = systemConfigurationRepository;
+            _monitorAccessService = monitorAccessService;
         }
 
         [SwaggerOperation(Summary = "Get MonitorById")]
@@ -37,10 +39,15 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpGet("monitor/{id}")]
         public async Task<IActionResult> GetMonitorById(int id)
         {
-            var jwtToken = TokenUtils.GetJwtToken(Request.Headers["Authorization"].ToString());
+            var jwtToken = JwtToken;
             if (string.IsNullOrEmpty(jwtToken))
             {
                 return BadRequest("Invalid Token");
+            }
+
+            if (!await _monitorAccessService.CanAccessMonitor(jwtToken, id))
+            {
+                return AccessDenied();
             }
 
             var result = await _monitorService.GetMonitorById(id);
@@ -53,7 +60,7 @@ namespace AlertHawk.Monitoring.Controllers
         public async Task<IActionResult> GetMonitorStatusDashboard(
             MonitorEnvironment environment = MonitorEnvironment.Production)
         {
-            var jwtToken = TokenUtils.GetJwtToken(Request.Headers["Authorization"].ToString());
+            var jwtToken = JwtToken;
             if (string.IsNullOrEmpty(jwtToken))
             {
                 return BadRequest("Invalid Token");
@@ -63,22 +70,28 @@ namespace AlertHawk.Monitoring.Controllers
             return Ok(result);
         }
 
-        [SwaggerOperation(Summary = "Retrieves detailed status for the current monitor Agent")]
+        [SwaggerOperation(Summary = "Retrieves detailed status for the current monitor Agent - Admin only")]
         [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
         [HttpGet("monitorAgentStatus")]
-        public IActionResult GetMonitorAgentStatus()
+        public async Task<IActionResult> GetMonitorAgentStatus()
         {
+            if (!await _monitorAccessService.IsAdmin(JwtToken))
+            {
+                return AccessDenied();
+            }
+
             return Ok(
                 $"Master Node: {GlobalVariables.MasterNode}, MonitorId: {GlobalVariables.NodeId}, HttpTasksList Count: {GlobalVariables.HttpTaskList?.Count()}, TcpTasksList Count: {GlobalVariables.TcpTaskList?.Count()}");
         }
 
-        [SwaggerOperation(Summary = "Retrieves a List of items to be Monitored")]
+        [SwaggerOperation(Summary = "Retrieves a List of items to be Monitored (admins get every monitor, users get their groups' monitors)")]
         [ProducesResponseType(typeof(IEnumerable<Domain.Entities.Monitor>), StatusCodes.Status200OK)]
         [HttpGet("monitorList")]
         public async Task<IActionResult> GetMonitorList()
         {
+            var canSee = await GetMonitorVisibilityFilter();
             var result = await _monitorService.GetMonitorList();
-            return Ok(result);
+            return Ok(result.Where(m => canSee(m.Id)));
         }
 
         [SwaggerOperation(Summary = "Retrieves a List of items to be Monitored, filtered by Tag")]
@@ -86,8 +99,9 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpGet("monitorListByTag/{tag}")]
         public async Task<IActionResult> GetMonitorListByTag(string tag)
         {
+            var canSee = await GetMonitorVisibilityFilter();
             var result = await _monitorService.GetMonitorListByTag(tag);
-            return Ok(result);
+            return Ok(result.Where(m => m != null && canSee(m.Id)));
         }
 
         [SwaggerOperation(Summary = "Retrieves a List (string) of monitor Tags")]
@@ -95,8 +109,17 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpGet("monitorTagList")]
         public async Task<IActionResult> GetMonitorTagList()
         {
-            var result = await _monitorService.GetMonitorTagList();
-            return Ok(result);
+            if (await _monitorAccessService.IsAdmin(JwtToken))
+            {
+                return Ok(await _monitorService.GetMonitorTagList());
+            }
+
+            var canSee = await GetMonitorVisibilityFilter();
+            var monitors = await _monitorService.GetMonitorList();
+            var tags = monitors.Where(m => canSee(m.Id) && !string.IsNullOrEmpty(m.Tag))
+                .Select(m => m.Tag)
+                .Distinct();
+            return Ok(tags);
         }
 
         [SwaggerOperation(Summary =
@@ -106,7 +129,7 @@ namespace AlertHawk.Monitoring.Controllers
         public async Task<IActionResult> GetMonitorListByMonitorGroupIds(
             MonitorEnvironment environment = MonitorEnvironment.Production)
         {
-            var jwtToken = TokenUtils.GetJwtToken(Request.Headers["Authorization"].ToString());
+            var jwtToken = JwtToken;
             if (jwtToken == null)
             {
                 return BadRequest("Invalid Token");
@@ -130,10 +153,9 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpPost("createMonitorHttp")]
         public async Task<IActionResult> CreateMonitorHttp([FromBody] MonitorHttp monitorHttp)
         {
-            var denied = await DenyUnlessGroupAccess(monitorHttp.MonitorGroup);
-            if (denied != null)
+            if (!await _monitorAccessService.CanAccessGroup(JwtToken, monitorHttp.MonitorGroup))
             {
-                return denied;
+                return AccessDenied();
             }
 
             var monitorId = await _monitorService.CreateMonitorHttp(monitorHttp);
@@ -151,6 +173,11 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpPost("clone/{id}")]
         public async Task<IActionResult> CloneMonitor(int id)
         {
+            if (!await _monitorAccessService.CanAccessMonitor(JwtToken, id))
+            {
+                return AccessDenied();
+            }
+
             var monitor = await _monitorService.GetMonitorById(id);
             monitor.Name += "-clone";
 
@@ -197,44 +224,49 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpPost("updateMonitorHttp")]
         public async Task<IActionResult> UpdateMonitorHttp([FromBody] MonitorHttp monitorHttp)
         {
-            var jwtToken = TokenUtils.GetJwtToken(Request.Headers["Authorization"].ToString());
-            if (!await VerifyUserGroupPermissions(monitorHttp.Id, jwtToken))
+            var monitorId = ResolveMonitorId(monitorHttp.Id, monitorHttp.MonitorId);
+            if (monitorId == null)
             {
-                return StatusCode(StatusCodes.Status403Forbidden,
-                    new Message("This user is not authorized to do this operation"));
+                return BadRequest(new Message("id and monitorId must refer to the same monitor"));
             }
 
-            if (monitorHttp.MonitorGroup > 0)
+            monitorHttp.Id = monitorHttp.MonitorId = monitorId.Value;
+
+            var denied = await DenyUnlessCanUpdate(monitorHttp);
+            if (denied != null)
             {
-                var denied = await DenyUnlessGroupAccess(monitorHttp.MonitorGroup);
-                if (denied != null)
-                {
-                    return denied;
-                }
+                return denied;
             }
 
             await _monitorService.UpdateMonitorHttp(monitorHttp);
             return Ok();
         }
-        
+
         [SwaggerOperation(Summary = "Update monitor K8s")]
         [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
         [HttpPost("UpdateMonitorK8s")]
         public async Task<IActionResult> UpdateMonitorK8s([FromBody] MonitorK8s monitorK8S)
         {
-            var jwtToken = TokenUtils.GetJwtToken(Request.Headers["Authorization"].ToString());
-            if (!await VerifyUserGroupPermissions(monitorK8S.Id, jwtToken))
+            var monitorId = ResolveMonitorId(monitorK8S.Id, monitorK8S.MonitorId);
+            if (monitorId == null)
             {
-                return StatusCode(StatusCodes.Status403Forbidden,
-                    new Message("This user is not authorized to do this operation"));
+                return BadRequest(new Message("id and monitorId must refer to the same monitor"));
             }
 
-            if (monitorK8S.MonitorGroup > 0)
+            monitorK8S.Id = monitorK8S.MonitorId = monitorId.Value;
+
+            var denied = await DenyUnlessCanUpdate(monitorK8S);
+            if (denied != null)
             {
-                var denied = await DenyUnlessGroupAccess(monitorK8S.MonitorGroup);
-                if (denied != null)
+                return denied;
+            }
+
+            if (!string.IsNullOrEmpty(monitorK8S.KubeConfig))
+            {
+                var invalid = ValidateKubeConfig(monitorK8S.KubeConfig);
+                if (invalid != null)
                 {
-                    return denied;
+                    return invalid;
                 }
             }
 
@@ -247,10 +279,9 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpPost("createMonitorTcp")]
         public async Task<IActionResult> CreateMonitorTcp([FromBody] MonitorTcp monitorTcp)
         {
-            var denied = await DenyUnlessGroupAccess(monitorTcp.MonitorGroup);
-            if (denied != null)
+            if (!await _monitorAccessService.CanAccessGroup(JwtToken, monitorTcp.MonitorGroup))
             {
-                return denied;
+                return AccessDenied();
             }
 
             var monitorId = await _monitorService.CreateMonitorTcp(monitorTcp);
@@ -267,20 +298,15 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpPost("createMonitorK8s")]
         public async Task<IActionResult> CreateMonitorK8s([FromBody] MonitorK8s monitorK8s)
         {
-            var denied = await DenyUnlessGroupAccess(monitorK8s.MonitorGroup);
-            if (denied != null)
+            if (!await _monitorAccessService.CanAccessGroup(JwtToken, monitorK8s.MonitorGroup))
             {
-                return denied;
+                return AccessDenied();
             }
 
-            if (!string.IsNullOrEmpty(monitorK8s.KubeConfig))
+            var invalid = ValidateKubeConfig(monitorK8s.KubeConfig);
+            if (invalid != null)
             {
-                var fileBytes = Convert.FromBase64String(monitorK8s.KubeConfig); // Decode base64 string
-                var filePath = Path.Combine("kubeconfig", "config.yaml"); // Define file path
-
-                Directory.CreateDirectory("kubeconfig"); // Ensure directory exists
-
-                await System.IO.File.WriteAllBytesAsync(filePath, fileBytes); // Write decoded bytes to file
+                return invalid;
             }
 
             var monitorId = await _monitorService.CreateMonitorK8s(monitorK8s);
@@ -297,20 +323,18 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpPost("updateMonitorTcp")]
         public async Task<IActionResult> UpdateMonitorTcp([FromBody] MonitorTcp monitorTcp)
         {
-            var jwtToken = TokenUtils.GetJwtToken(Request.Headers["Authorization"].ToString());
-            if (!await VerifyUserGroupPermissions(monitorTcp.Id, jwtToken))
+            var monitorId = ResolveMonitorId(monitorTcp.Id, monitorTcp.MonitorId);
+            if (monitorId == null)
             {
-                return StatusCode(StatusCodes.Status403Forbidden,
-                    new Message("This user is not authorized to do this operation"));
+                return BadRequest(new Message("id and monitorId must refer to the same monitor"));
             }
 
-            if (monitorTcp.MonitorGroup > 0)
+            monitorTcp.Id = monitorTcp.MonitorId = monitorId.Value;
+
+            var denied = await DenyUnlessCanUpdate(monitorTcp);
+            if (denied != null)
             {
-                var denied = await DenyUnlessGroupAccess(monitorTcp.MonitorGroup);
-                if (denied != null)
-                {
-                    return denied;
-                }
+                return denied;
             }
 
             await _monitorService.UpdateMonitorTcp(monitorTcp);
@@ -322,63 +346,24 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpDelete("deleteMonitor/{id}")]
         public async Task<IActionResult> DeleteMonitor(int id)
         {
-            var jwtToken = TokenUtils.GetJwtToken(Request.Headers["Authorization"].ToString());
+            var jwtToken = JwtToken;
 
-            if (!await VerifyUserGroupPermissions(id, jwtToken))
+            if (!await _monitorAccessService.CanAccessMonitor(jwtToken, id))
             {
-                return StatusCode(StatusCodes.Status403Forbidden,
-                    new Message("This user is not authorized to do this operation"));
+                return AccessDenied();
             }
 
             await _monitorService.DeleteMonitor(id, jwtToken);
             return Ok();
         }
 
-        private async Task<IActionResult?> DenyUnlessGroupAccess(int groupId)
-        {
-            var jwtToken = TokenUtils.GetJwtToken(Request.Headers["Authorization"].ToString());
-            if (await UserCanAccessGroup(groupId, jwtToken))
-            {
-                return null;
-            }
-
-            return StatusCode(StatusCodes.Status403Forbidden,
-                new Message("This user is not authorized to do this operation"));
-        }
-
-        private async Task<bool> UserCanAccessGroup(int groupId, string? jwtToken)
-        {
-            if (string.IsNullOrEmpty(jwtToken) || groupId <= 0)
-            {
-                return false;
-            }
-
-            var userGroups = await _monitorGroupService.GetMonitorGroupList(jwtToken);
-            return userGroups != null && userGroups.Any(x => x.Id == groupId);
-        }
-
-        private async Task<bool> VerifyUserGroupPermissions(int id, string? jwtToken)
-        {
-            var userGroups = await _monitorGroupService.GetMonitorGroupList(jwtToken);
-            var monitorGroupId = await _monitorGroupService.GetMonitorGroupIdByMonitorId(id);
-            if (userGroups == null || userGroups.All(x => x.Id != monitorGroupId))
-            {
-                return false;
-            }
-
-            return true;
-        }
-
         [SwaggerOperation(Summary = "Pause or resume the monitoring for the specified monitorId")]
         [HttpPut("pauseMonitor/{id}/{paused}")]
         public async Task<IActionResult> PauseMonitor(int id, bool paused)
         {
-            var jwtToken = TokenUtils.GetJwtToken(Request.Headers["Authorization"].ToString());
-
-            if (!await VerifyUserGroupPermissions(id, jwtToken))
+            if (!await _monitorAccessService.CanAccessMonitor(JwtToken, id))
             {
-                return StatusCode(StatusCodes.Status403Forbidden,
-                    new Message("This user is not authorized to do this operation"));
+                return AccessDenied();
             }
 
             await _monitorService.PauseMonitor(id, paused);
@@ -389,14 +374,9 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpPut("pauseMonitorByGroupId/{groupId}/{paused}")]
         public async Task<IActionResult> PauseMonitorByGroupId(int groupId, bool paused)
         {
-            var jwtToken = TokenUtils.GetJwtToken(Request.Headers["Authorization"].ToString());
-
-            var userGroups = await _monitorGroupService.GetMonitorGroupList(jwtToken);
-
-            if (userGroups == null || userGroups.All(x => x.Id != groupId))
+            if (!await _monitorAccessService.CanAccessGroup(JwtToken, groupId))
             {
-                return StatusCode(StatusCodes.Status403Forbidden,
-                    new Message("This user is not authorized to do this operation"));
+                return AccessDenied();
             }
 
             await _monitorService.PauseMonitorByGroupId(groupId, paused);
@@ -408,8 +388,9 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpGet("getMonitorFailureCount/{days}")]
         public async Task<IActionResult> GetMonitorFailureCount(int days)
         {
+            var canSee = await GetMonitorVisibilityFilter();
             var result = await _monitorService.GetMonitorFailureCount(days);
-            return Ok(result);
+            return Ok(result.Where(x => canSee(x.MonitorId)));
         }
 
         [SwaggerOperation(Summary = "Retrieves monitor http by monitorId")]
@@ -417,6 +398,11 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpGet("getMonitorHttpByMonitorId/{monitorId}")]
         public async Task<IActionResult> GetMonitorHttpByMonitorId(int monitorId)
         {
+            if (!await _monitorAccessService.CanAccessMonitor(JwtToken, monitorId))
+            {
+                return AccessDenied();
+            }
+
             var result = await _monitorService.GetHttpMonitorByMonitorId(monitorId);
             return Ok(result);
         }
@@ -426,15 +412,25 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpGet("getMonitorTcpByMonitorId/{monitorId}")]
         public async Task<IActionResult> GetMonitorTcpByMonitorId(int monitorId)
         {
+            if (!await _monitorAccessService.CanAccessMonitor(JwtToken, monitorId))
+            {
+                return AccessDenied();
+            }
+
             var result = await _monitorService.GetTcpMonitorByMonitorId(monitorId);
             return Ok(result);
         }
-        
+
         [SwaggerOperation(Summary = "Retrieves monitor tcp by monitorId")]
         [ProducesResponseType(typeof(MonitorTcp), StatusCodes.Status200OK)]
         [HttpGet("getMonitorK8sByMonitorId/{monitorId}")]
         public async Task<IActionResult> getMonitorK8sByMonitorId(int monitorId)
         {
+            if (!await _monitorAccessService.CanAccessMonitor(JwtToken, monitorId))
+            {
+                return AccessDenied();
+            }
+
             var result = await _monitorService.GetK8sMonitorByMonitorId(monitorId);
             return Ok(result);
         }
@@ -444,8 +440,9 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpGet("GetMonitorCount")]
         public async Task<IActionResult> GetMonitorCount()
         {
+            var canSee = await GetMonitorVisibilityFilter();
             var monitorList = await _monitorService.GetMonitorList();
-            return Ok(monitorList.Count());
+            return Ok(monitorList.Count(m => canSee(m.Id)));
         }
 
         [SwaggerOperation(Summary = "Monitor Backup Json")]
@@ -453,12 +450,9 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpGet("GetMonitorJsonBackup")]
         public async Task<IActionResult> GetMonitorBackupJson()
         {
-            var isAdmin = await IsUserAdmin();
-
-            if (!isAdmin)
+            if (!await _monitorAccessService.IsAdmin(JwtToken))
             {
-                return StatusCode(StatusCodes.Status403Forbidden,
-                    new Message("This user is not authorized to do this operation"));
+                return AccessDenied();
             }
 
             var json = await _monitorService.GetMonitorBackupJson();
@@ -472,12 +466,9 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpPost("UploadMonitorJsonBackup")]
         public async Task<IActionResult> UploadMonitorJsonBackup(IFormFile? file)
         {
-            var isAdmin = await IsUserAdmin();
-
-            if (!isAdmin)
+            if (!await _monitorAccessService.IsAdmin(JwtToken))
             {
-                return StatusCode(StatusCodes.Status403Forbidden,
-                    new Message("This user is not authorized to do this operation"));
+                return AccessDenied();
             }
 
             if (file == null || file.Length == 0)
@@ -501,31 +492,15 @@ namespace AlertHawk.Monitoring.Controllers
             return Ok();
         }
 
-        private async Task<bool> IsUserAdmin()
-        {
-            var jwtToken = TokenUtils.GetJwtToken(Request.Headers["Authorization"].ToString());
-            if (string.IsNullOrEmpty(jwtToken))
-            {
-                return false;
-            }
-
-            var user = await _monitorService.GetUserDetailsByToken(jwtToken);
-
-            return user != null && user.IsAdmin;
-        }
-
         [SwaggerOperation(Summary = "Enable or disable monitor execution (system maintenance mode) - Admin only")]
         [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
         [HttpPut("setMonitorExecutionDisabled/{disabled}")]
         public async Task<IActionResult> SetMonitorExecutionDisabled(bool disabled)
         {
-            var isAdmin = await IsUserAdmin();
-
-            if (!isAdmin)
+            if (!await _monitorAccessService.IsAdmin(JwtToken))
             {
-                return StatusCode(StatusCodes.Status403Forbidden,
-                    new Message("This user is not authorized to do this operation. Admin access required."));
+                return AccessDenied("This user is not authorized to do this operation. Admin access required.");
             }
 
             await _systemConfigurationRepository.UpsertSystemConfiguration(
@@ -537,9 +512,8 @@ namespace AlertHawk.Monitoring.Controllers
             return Ok(new { message = $"Monitor execution has been {(disabled ? "disabled" : "enabled")}" });
         }
 
-        [SwaggerOperation(Summary = "Get monitor execution status - Admin only")]
+        [SwaggerOperation(Summary = "Get monitor execution status (shown to every user in the top bar)")]
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status403Forbidden)]
         [HttpGet("getMonitorExecutionStatus")]
         public async Task<IActionResult> GetMonitorExecutionStatus()
         {
@@ -563,12 +537,9 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpPut("setMaintenanceWindow")]
         public async Task<IActionResult> SetMaintenanceWindow([FromBody] MaintenanceWindowRequest request)
         {
-            var isAdmin = await IsUserAdmin();
-
-            if (!isAdmin)
+            if (!await _monitorAccessService.IsAdmin(JwtToken))
             {
-                return StatusCode(StatusCodes.Status403Forbidden,
-                    new Message("This user is not authorized to do this operation. Admin access required."));
+                return AccessDenied("This user is not authorized to do this operation. Admin access required.");
             }
 
             try
@@ -608,12 +579,9 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpGet("getMaintenanceWindow")]
         public async Task<IActionResult> GetMaintenanceWindow()
         {
-            var isAdmin = await IsUserAdmin();
-
-            if (!isAdmin)
+            if (!await _monitorAccessService.IsAdmin(JwtToken))
             {
-                return StatusCode(StatusCodes.Status403Forbidden,
-                    new Message("This user is not authorized to do this operation. Admin access required."));
+                return AccessDenied("This user is not authorized to do this operation. Admin access required.");
             }
 
             var (startUtc, endUtc) = await _systemConfigurationRepository.GetMaintenanceWindow();
@@ -630,6 +598,62 @@ namespace AlertHawk.Monitoring.Controllers
                         ? $"Maintenance window scheduled: {startUtc:yyyy-MM-dd HH:mm:ss} UTC to {endUtc:yyyy-MM-dd HH:mm:ss} UTC"
                         : "No maintenance window set"
             });
+        }
+
+        /// <summary>
+        /// The update payloads carry both Monitor.Id and the subtype's MonitorId, and the repository writes by
+        /// MonitorId. Authorizing one and writing the other let callers edit monitors they don't own.
+        /// </summary>
+        private static int? ResolveMonitorId(int id, int monitorId)
+        {
+            if (id > 0 && monitorId > 0 && id != monitorId)
+            {
+                return null;
+            }
+
+            var resolved = id > 0 ? id : monitorId;
+            return resolved > 0 ? resolved : null;
+        }
+
+        private async Task<IActionResult?> DenyUnlessCanUpdate(Domain.Entities.Monitor monitor)
+        {
+            var jwtToken = JwtToken;
+            if (!await _monitorAccessService.CanAccessMonitor(jwtToken, monitor.Id))
+            {
+                return AccessDenied();
+            }
+
+            if (monitor.MonitorGroup > 0 && !await _monitorAccessService.CanAccessGroup(jwtToken, monitor.MonitorGroup))
+            {
+                return AccessDenied();
+            }
+
+            return null;
+        }
+
+        private IActionResult? ValidateKubeConfig(string? kubeConfig)
+        {
+            try
+            {
+                KubeConfigValidator.Parse(kubeConfig);
+                return null;
+            }
+            catch (InvalidKubeConfigException ex)
+            {
+                return BadRequest(new Message(ex.Message));
+            }
+        }
+
+        private async Task<Func<int, bool>> GetMonitorVisibilityFilter()
+        {
+            var jwtToken = JwtToken;
+            if (await _monitorAccessService.IsAdmin(jwtToken))
+            {
+                return _ => true;
+            }
+
+            var monitorIds = await _monitorAccessService.GetAccessibleMonitorIds(jwtToken);
+            return monitorIds.Contains;
         }
     }
 

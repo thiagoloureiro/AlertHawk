@@ -11,7 +11,13 @@ public interface IUserRepository
 
     Task Update(UserDto userUpdate);
 
-    Task<string?> ResetPassword(string email);
+    Task EnsurePasswordResetColumnsExistAsync();
+
+    Task StorePasswordResetToken(string email, string tokenHash, DateTime expiresAt);
+
+    Task<UserDto?> GetByPasswordResetTokenHash(string tokenHash);
+
+    Task ClearPasswordResetToken(Guid userId);
 
     Task<UserDto?> Get(Guid id);
 

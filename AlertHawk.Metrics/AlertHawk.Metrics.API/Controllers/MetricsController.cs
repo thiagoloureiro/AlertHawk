@@ -146,7 +146,7 @@ public class MetricsController : ControllerBase
     /// <param name="request">Pod metric data</param>
     /// <returns>Success status</returns>
     [HttpPost("pod")]
-    [AllowAnonymous]
+    [Authorize(Policy = MetricsPolicies.Write)]
     public async Task<ActionResult> WritePodMetric([FromBody] PodMetricRequest request)
     {
         try
@@ -182,7 +182,7 @@ public class MetricsController : ControllerBase
     /// <param name="request">Node metric data</param>
     /// <returns>Success status</returns>
     [HttpPost("node")]
-    [AllowAnonymous]
+    [Authorize(Policy = MetricsPolicies.Write)]
     public async Task<ActionResult> WriteNodeMetric([FromBody] NodeMetricRequest request)
     {
         try
@@ -309,7 +309,7 @@ public class MetricsController : ControllerBase
     /// <param name="request">PVC metric data</param>
     /// <returns>Success status</returns>
     [HttpPost("pvc")]
-    [AllowAnonymous]
+    [Authorize(Policy = MetricsPolicies.Write)]
     public async Task<ActionResult> WritePvcMetric([FromBody] PvcMetricRequest request)
     {
         try
@@ -475,7 +475,7 @@ public class MetricsController : ControllerBase
     /// <param name="request">Pod log data</param>
     /// <returns>Success status</returns>
     [HttpPost("pod/log")]
-    [AllowAnonymous]
+    [Authorize(Policy = MetricsPolicies.Write)]
     public async Task<ActionResult> WritePodLog([FromBody] PodLogRequest request)
     {
         try

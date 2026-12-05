@@ -13,4 +13,6 @@ public interface IUsersMonitorGroupService
     Task DeleteAllByGroupMonitorIdAsync(int groupId);
 
     Task AssignUserToGroup(UsersMonitorGroup userMonitorGroup);
+
+    Task<bool> GroupHasMembersAsync(int groupId);
 }

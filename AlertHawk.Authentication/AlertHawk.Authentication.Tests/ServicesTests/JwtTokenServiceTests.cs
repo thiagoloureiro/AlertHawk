@@ -50,6 +50,30 @@ public class JwtTokenServiceTests
         Assert.Equal(expected, JwtTokenService.ResolveExpiryHours(value));
     }
 
+    [Fact]
+    public void TryValidateToken_ValidToken_ReturnsTrue()
+    {
+        var service = CreateService();
+        var user = new UserDto(Guid.NewGuid(), "testuser", "user@example.com", false);
+        var token = service.GenerateToken(user);
+
+        var ok = service.TryValidateToken(token, allowExpired: false, out var principal);
+
+        Assert.True(ok);
+        Assert.NotNull(principal);
+        Assert.Equal(user.Email, principal!.FindFirst("emailaddress")?.Value);
+    }
+
+    [Fact]
+    public void TryValidateToken_TamperedToken_ReturnsFalse()
+    {
+        var service = CreateService();
+        var user = new UserDto(Guid.NewGuid(), "testuser", "user@example.com", false);
+        var token = service.GenerateToken(user) + "x";
+
+        Assert.False(service.TryValidateToken(token, allowExpired: true, out _));
+    }
+
     private static JwtTokenService CreateService(string? expiryHours = null)
     {
         var mockConfiguration = new Mock<IConfiguration>();

@@ -240,29 +240,29 @@ namespace AlertHawk.Authentication.Tests.ControllerTests
         {
             // Arrange
             var userEmail = "user@example.com";
-            var user = new UsersBuilder().WithUserEmailAndAdminIsFalse(userEmail);
-            _mockUserService.Setup(s => s.GetByEmail(userEmail)).ReturnsAsync(user);
+            _mockUserService.Setup(s => s.RequestPasswordReset(userEmail)).Returns(Task.CompletedTask);
 
             // Act
             var result = await _controller.ResetPassword(userEmail);
 
             // Assert
             Assert.IsType<OkResult>(result);
+            _mockUserService.Verify(s => s.RequestPasswordReset(userEmail), Times.Once);
         }
 
         [Fact]
-        public async Task ResetPassword_InvalidUsername_ReturnsOk()
+        public async Task ResetPassword_UnknownEmail_StillReturnsOk()
         {
             // Arrange
-            var userEmail = "user@example.com";
-            new UsersBuilder().WithUserEmailAndAdminIsFalse(userEmail);
-            _mockUserService.Setup(s => s.GetByEmail(userEmail)).ReturnsAsync(It.IsAny<UserDto>());
+            var userEmail = "missing@example.com";
+            _mockUserService.Setup(s => s.RequestPasswordReset(userEmail)).Returns(Task.CompletedTask);
 
             // Act
             var result = await _controller.ResetPassword(userEmail);
 
             // Assert
             Assert.IsType<OkResult>(result);
+            _mockUserService.Verify(s => s.RequestPasswordReset(userEmail), Times.Once);
         }
 
         [Fact]
@@ -604,47 +604,53 @@ namespace AlertHawk.Authentication.Tests.ControllerTests
         [Fact]
         public async Task UpdatePassword_DisabledAuth_ReturnsBadRequest()
         {
-            // Arrange
-            Environment.SetEnvironmentVariable("ENABLED_LOGIN_AUTH", "false");
-
-            // Act
-            var response = await _controller.UpdatePassword(new UserPassword
+            var previous = Environment.GetEnvironmentVariable("ENABLED_LOGIN_AUTH");
+            try
             {
-                CurrentPassword = "password",
-                NewPassword = "password"
-            });
-
-            // Assert
-            Assert.IsType<BadRequestObjectResult>(response);
-            Environment.SetEnvironmentVariable("ENABLED_LOGIN_AUTH", "true");
+                Environment.SetEnvironmentVariable("ENABLED_LOGIN_AUTH", "false");
+                var response = await _controller.UpdatePassword(new UserPassword
+                {
+                    CurrentPassword = "password",
+                    NewPassword = "password"
+                });
+                Assert.IsType<BadRequestObjectResult>(response);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("ENABLED_LOGIN_AUTH", previous ?? "true");
+            }
         }
 
         [Fact]
         public async Task ResetPassword_DisabledAuth_ReturnsBadRequest()
         {
-            // Arrange
-            Environment.SetEnvironmentVariable("ENABLED_LOGIN_AUTH", "false");
-
-            // Act
-            var response = await _controller.ResetPassword("user");
-
-            // Assert
-            Assert.IsType<BadRequestObjectResult>(response);
-            Environment.SetEnvironmentVariable("ENABLED_LOGIN_AUTH", "true");
+            var previous = Environment.GetEnvironmentVariable("ENABLED_LOGIN_AUTH");
+            try
+            {
+                Environment.SetEnvironmentVariable("ENABLED_LOGIN_AUTH", "false");
+                var response = await _controller.ResetPassword("user");
+                Assert.IsType<BadRequestObjectResult>(response);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("ENABLED_LOGIN_AUTH", previous ?? "true");
+            }
         }
 
         [Fact]
         public async Task PostUserCreation_DisabledAuth_ReturnsBadRequest()
         {
-            // Arrange
-            Environment.SetEnvironmentVariable("ENABLED_LOGIN_AUTH", "false");
-
-            // Act
-            var response = await _controller.PostUserCreation(new UserCreation());
-
-            // Assert
-            Assert.IsType<BadRequestObjectResult>(response);
-            Environment.SetEnvironmentVariable("ENABLED_LOGIN_AUTH", "true");
+            var previous = Environment.GetEnvironmentVariable("ENABLED_LOGIN_AUTH");
+            try
+            {
+                Environment.SetEnvironmentVariable("ENABLED_LOGIN_AUTH", "false");
+                var response = await _controller.PostUserCreation(new UserCreation());
+                Assert.IsType<BadRequestObjectResult>(response);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("ENABLED_LOGIN_AUTH", previous ?? "true");
+            }
         }
 
         [Fact]

@@ -139,6 +139,18 @@ public class MetricsEndpointAuthTests
     }
 
     [Theory]
+    [InlineData(nameof(MetricsController.WritePodMetric))]
+    [InlineData(nameof(MetricsController.WriteNodeMetric))]
+    [InlineData(nameof(MetricsController.WritePvcMetric))]
+    [InlineData(nameof(MetricsController.WritePodLog))]
+    public void WriteEndpoints_RequireApiKeyPolicy(string methodName)
+    {
+        var authorize = Authorize(methodName);
+
+        Assert.Equal(MetricsPolicies.Write, authorize.Policy);
+    }
+
+    [Theory]
     [InlineData(nameof(MetricsController.CleanupMetrics))]
     [InlineData(nameof(MetricsController.GetPodLogs))]
     [InlineData(nameof(MetricsController.GetPodLogsByPod))]

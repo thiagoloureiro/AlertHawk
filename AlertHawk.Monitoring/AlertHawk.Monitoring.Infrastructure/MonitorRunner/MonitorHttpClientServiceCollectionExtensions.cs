@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Net.Http;
+using AlertHawk.Monitoring.Infrastructure.Utils;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AlertHawk.Monitoring.Infrastructure.MonitorRunner;
@@ -31,7 +32,8 @@ public static class MonitorHttpClientServiceCollectionExtensions
         {
             PooledConnectionLifetime = TimeSpan.FromMinutes(5),
             MaxAutomaticRedirections = 50,
-            AllowAutoRedirect = true
+            AllowAutoRedirect = true,
+            ConnectCallback = OutboundConnectionGuard.ConnectAsync
         };
     }
 
@@ -42,6 +44,7 @@ public static class MonitorHttpClientServiceCollectionExtensions
             PooledConnectionLifetime = TimeSpan.FromMinutes(5),
             MaxAutomaticRedirections = 50,
             AllowAutoRedirect = true,
+            ConnectCallback = OutboundConnectionGuard.ConnectAsync,
             SslOptions =
             {
                 RemoteCertificateValidationCallback = HttpClientRunner.InsecureCertificateValidationCallback

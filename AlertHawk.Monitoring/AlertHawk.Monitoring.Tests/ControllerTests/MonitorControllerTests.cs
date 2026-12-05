@@ -1,3 +1,4 @@
+using AlertHawk.Monitoring.Tests.Utils;
 using AlertHawk.Authentication.Domain.Dto;
 using AlertHawk.Monitoring.Controllers;
 using AlertHawk.Monitoring.Domain.Classes;
@@ -35,7 +36,7 @@ public class MonitorControllerTests
         var monitorGroupServiceMock = Substitute.For<IMonitorGroupService>();
         var systemConfigurationRepositoryMock = Substitute.For<ISystemConfigurationRepository>();
 
-        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock)
+        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock, TestAccess.Real(monitorGroupServiceMock, monitorServiceMock))
         {
             ControllerContext = new ControllerContext
             {
@@ -65,7 +66,7 @@ public class MonitorControllerTests
         var monitorGroupServiceMock = Substitute.For<IMonitorGroupService>();
         var systemConfigurationRepositoryMock = Substitute.For<ISystemConfigurationRepository>();
 
-        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock);
+        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock, TestAccess.Real(monitorGroupServiceMock, monitorServiceMock));
 
         controller.ControllerContext = new ControllerContext
         {
@@ -84,7 +85,7 @@ public class MonitorControllerTests
     }
 
     [Fact]
-    public static void GetMonitorAgentStatus_Returns_OkResult_With_Expected_Message()
+    public static async Task GetMonitorAgentStatus_Returns_OkResult_With_Expected_Message()
     {
         // Arrange
         GlobalVariables.NodeId = 1;
@@ -97,10 +98,10 @@ public class MonitorControllerTests
         var monitorGroupServiceMock = Substitute.For<IMonitorGroupService>();
         var systemConfigurationRepositoryMock = Substitute.For<ISystemConfigurationRepository>();
 
-        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock);
+        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock, TestAccess.AllowAll());
 
         // Act
-        var result = controller.GetMonitorAgentStatus();
+        var result = await controller.GetMonitorAgentStatus();
 
         // Assert
         var okResult = Assert.IsType<OkObjectResult>(result);
@@ -124,7 +125,7 @@ public class MonitorControllerTests
         var monitorGroupServiceMock = Substitute.For<IMonitorGroupService>();
         var systemConfigurationRepositoryMock = Substitute.For<ISystemConfigurationRepository>();
 
-        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock);
+        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock, TestAccess.Real(monitorGroupServiceMock, monitorServiceMock));
 
         // Act
         var result = await controller.GetMonitorList();
@@ -148,7 +149,7 @@ public class MonitorControllerTests
         var monitorGroupServiceMock = Substitute.For<IMonitorGroupService>();
         var systemConfigurationRepositoryMock = Substitute.For<ISystemConfigurationRepository>();
 
-        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock);
+        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock, TestAccess.Real(monitorGroupServiceMock, monitorServiceMock));
 
         // Act
         var result = await controller.GetMonitorListByTag("tag");
@@ -172,7 +173,7 @@ public class MonitorControllerTests
         var monitorGroupServiceMock = Substitute.For<IMonitorGroupService>();
         var systemConfigurationRepositoryMock = Substitute.For<ISystemConfigurationRepository>();
 
-        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock);
+        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock, TestAccess.Real(monitorGroupServiceMock, monitorServiceMock));
 
         // Act
         var result = await controller.GetMonitorTagList();
@@ -196,7 +197,7 @@ public class MonitorControllerTests
         var monitorGroupServiceMock = Substitute.For<IMonitorGroupService>();
         var systemConfigurationRepositoryMock = Substitute.For<ISystemConfigurationRepository>();
 
-        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock);
+        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock, TestAccess.Real(monitorGroupServiceMock, monitorServiceMock));
 
         // Act
         var result = await controller.GetAllMonitorAgents();
@@ -222,7 +223,7 @@ public class MonitorControllerTests
         var monitorGroupServiceMock = Substitute.For<IMonitorGroupService>();
         var systemConfigurationRepositoryMock = Substitute.For<ISystemConfigurationRepository>();
 
-        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock);
+        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock, TestAccess.Real(monitorGroupServiceMock, monitorServiceMock));
 
         controller.ControllerContext = new ControllerContext
         {
@@ -264,7 +265,7 @@ public class MonitorControllerTests
         monitorGroupServiceMock.GetMonitorGroupList("valid.token.here")
             .Returns(new List<MonitorGroup> { new() { Id = 1, Name = "Name" } });
 
-        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock);
+        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock, TestAccess.Real(monitorGroupServiceMock, monitorServiceMock));
         controller.ControllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext()
@@ -295,7 +296,7 @@ public class MonitorControllerTests
         monitorGroupServiceMock.GetMonitorGroupList("valid.token.here")
             .Returns(new List<MonitorGroup> { new() { Id = 1, Name = "Name" } });
 
-        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock);
+        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock, TestAccess.Real(monitorGroupServiceMock, monitorServiceMock));
         controller.ControllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext()
@@ -351,7 +352,7 @@ public class MonitorControllerTests
         var monitorGroupServiceMock = Substitute.For<IMonitorGroupService>();
         var systemConfigurationRepositoryMock = Substitute.For<ISystemConfigurationRepository>();
 
-        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock);
+        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock, TestAccess.Real(monitorGroupServiceMock, monitorServiceMock));
 
         controller.ControllerContext = new ControllerContext
         {
@@ -414,7 +415,7 @@ public class MonitorControllerTests
         var systemConfigurationRepositoryMock = Substitute.For<ISystemConfigurationRepository>();
         monitorServiceMock.CreateMonitorTcp(monitorTcp).Returns(Task.FromResult(1));
 
-        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock);
+        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock, TestAccess.Real(monitorGroupServiceMock, monitorServiceMock));
 
         controller.ControllerContext = new ControllerContext
         {
@@ -475,7 +476,7 @@ public class MonitorControllerTests
         var monitorId = 1;
         var systemConfigurationRepositoryMock = Substitute.For<ISystemConfigurationRepository>();
 
-        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock);
+        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock, TestAccess.Real(monitorGroupServiceMock, monitorServiceMock));
 
         controller.ControllerContext = new ControllerContext
         {
@@ -524,7 +525,7 @@ public class MonitorControllerTests
         var monitorId = 1;
         var systemConfigurationRepositoryMock = Substitute.For<ISystemConfigurationRepository>();
 
-        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock);
+        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock, TestAccess.Real(monitorGroupServiceMock, monitorServiceMock));
 
         controller.ControllerContext = new ControllerContext
         {
@@ -574,7 +575,7 @@ public class MonitorControllerTests
         var monitorGroupServiceMock = Substitute.For<IMonitorGroupService>();
         var systemConfigurationRepositoryMock = Substitute.For<ISystemConfigurationRepository>();
 
-        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock);
+        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock, TestAccess.Real(monitorGroupServiceMock, monitorServiceMock));
 
         controller.ControllerContext = new ControllerContext
         {
@@ -623,7 +624,7 @@ public class MonitorControllerTests
         var monitorId = 1;
         var systemConfigurationRepositoryMock = Substitute.For<ISystemConfigurationRepository>();
 
-        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock);
+        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock, TestAccess.Real(monitorGroupServiceMock, monitorServiceMock));
 
         controller.ControllerContext = new ControllerContext
         {
@@ -654,7 +655,7 @@ public class MonitorControllerTests
         var monitorGroupServiceMock = Substitute.For<IMonitorGroupService>();
         var systemConfigurationRepositoryMock = Substitute.For<ISystemConfigurationRepository>();
 
-        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock);
+        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock, TestAccess.Real(monitorGroupServiceMock, monitorServiceMock));
 
         // Act
         var result = await controller.GetMonitorFailureCount(7);
@@ -684,7 +685,7 @@ public class MonitorControllerTests
         var monitorGroupServiceMock = Substitute.For<IMonitorGroupService>();
         var systemConfigurationRepositoryMock = Substitute.For<ISystemConfigurationRepository>();
 
-        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock);
+        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock, TestAccess.AllowAll());
 
         // Act
         var result = await controller.GetMonitorHttpByMonitorId(1);
@@ -716,7 +717,7 @@ public class MonitorControllerTests
         var monitorGroupServiceMock = Substitute.For<IMonitorGroupService>();
         var systemConfigurationRepositoryMock = Substitute.For<ISystemConfigurationRepository>();
 
-        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock);
+        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock, TestAccess.AllowAll());
 
         // Act
         var result = await controller.GetMonitorTcpByMonitorId(1);
@@ -754,7 +755,7 @@ public class MonitorControllerTests
         var monitorGroupServiceMock = Substitute.For<IMonitorGroupService>();
         var systemConfigurationRepositoryMock = Substitute.For<ISystemConfigurationRepository>();
 
-        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock);
+        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock, TestAccess.AllowAll());
 
         // Act
         var result = await controller.GetMonitorCount();
@@ -776,7 +777,7 @@ public class MonitorControllerTests
         var monitorGroupServiceMock = Substitute.For<IMonitorGroupService>();
         var systemConfigurationRepositoryMock = Substitute.For<ISystemConfigurationRepository>();
 
-        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock);
+        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock, TestAccess.Real(monitorGroupServiceMock, monitorServiceMock));
         controller.ControllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext()
@@ -808,7 +809,7 @@ public class MonitorControllerTests
         var monitorGroupServiceMock = new Mock<IMonitorGroupService>();
         var systemConfigurationRepositoryMock = new Mock<ISystemConfigurationRepository>();
 
-        var controller = new MonitorController(monitorServiceMock.Object, monitorAgentServiceMock.Object, monitorGroupServiceMock.Object, systemConfigurationRepositoryMock.Object)
+        var controller = new MonitorController(monitorServiceMock.Object, monitorAgentServiceMock.Object, monitorGroupServiceMock.Object, systemConfigurationRepositoryMock.Object, TestAccess.Real(monitorGroupServiceMock.Object, monitorServiceMock.Object))
         {
             ControllerContext = new ControllerContext
             {
@@ -843,7 +844,7 @@ public class MonitorControllerTests
         var monitorGroupServiceMock = new Mock<IMonitorGroupService>();
         var systemConfigurationRepositoryMock = new Mock<ISystemConfigurationRepository>();
 
-        var controller = new MonitorController(monitorServiceMock.Object, monitorAgentServiceMock.Object, monitorGroupServiceMock.Object, systemConfigurationRepositoryMock.Object)
+        var controller = new MonitorController(monitorServiceMock.Object, monitorAgentServiceMock.Object, monitorGroupServiceMock.Object, systemConfigurationRepositoryMock.Object, TestAccess.Real(monitorGroupServiceMock.Object, monitorServiceMock.Object))
         {
             ControllerContext = new ControllerContext
             {
@@ -875,7 +876,7 @@ public class MonitorControllerTests
         monitorServiceMock.Setup(x => x.GetUserDetailsByToken(It.IsAny<string>())).ReturnsAsync(user);
         var systemConfigurationRepositoryMock = new Mock<ISystemConfigurationRepository>();
 
-        var controller = new MonitorController(monitorServiceMock.Object, monitorAgentServiceMock.Object, monitorGroupServiceMock.Object, systemConfigurationRepositoryMock.Object)
+        var controller = new MonitorController(monitorServiceMock.Object, monitorAgentServiceMock.Object, monitorGroupServiceMock.Object, systemConfigurationRepositoryMock.Object, TestAccess.Real(monitorGroupServiceMock.Object, monitorServiceMock.Object))
         {
             ControllerContext = new ControllerContext
             {
@@ -912,7 +913,7 @@ public class MonitorControllerTests
         monitorServiceMock.Setup(x => x.GetUserDetailsByToken(It.IsAny<string>())).ReturnsAsync(user);
         var systemConfigurationRepositoryMock = new Mock<ISystemConfigurationRepository>();
 
-        var controller = new MonitorController(monitorServiceMock.Object, monitorAgentServiceMock.Object, monitorGroupServiceMock.Object, systemConfigurationRepositoryMock.Object)
+        var controller = new MonitorController(monitorServiceMock.Object, monitorAgentServiceMock.Object, monitorGroupServiceMock.Object, systemConfigurationRepositoryMock.Object, TestAccess.Real(monitorGroupServiceMock.Object, monitorServiceMock.Object))
         {
             ControllerContext = new ControllerContext
             {
@@ -965,7 +966,7 @@ public class MonitorControllerTests
         var monitorGroupServiceMock = Substitute.For<IMonitorGroupService>();
         var systemConfigurationRepositoryMock = Substitute.For<ISystemConfigurationRepository>();
 
-        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock);
+        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock, TestAccess.AllowAll());
 
         // Act
         var result = await controller.getMonitorK8sByMonitorId(1);
@@ -984,7 +985,7 @@ public class MonitorControllerTests
         {
             Name = "Test Monitor",
             ClusterName = "TestCluster",
-            KubeConfig = "base64Config",
+            KubeConfig = TestKubeConfigs.Valid,
             HeartBeatInterval = 0,
             Retries = 0,
             MonitorGroup = 1
@@ -998,7 +999,7 @@ public class MonitorControllerTests
         monitorGroupServiceMock.GetMonitorGroupList("valid.token.here")
             .Returns(new List<MonitorGroup> { new() { Id = 1, Name = "Name" } });
 
-        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock);
+        var controller = new MonitorController(monitorServiceMock, monitorAgentServiceMock, monitorGroupServiceMock, systemConfigurationRepositoryMock, TestAccess.Real(monitorGroupServiceMock, monitorServiceMock));
         controller.ControllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext()

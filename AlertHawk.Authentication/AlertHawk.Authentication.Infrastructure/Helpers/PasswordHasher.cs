@@ -50,6 +50,14 @@ public static class PasswordHasher
         return Convert.ToBase64String(hash);
     }
 
+    // Verified against when the account doesn't exist (or has no local password), so response time
+    // doesn't reveal which emails are registered.
+    private static readonly string DummySalt = GenerateSalt();
+    private static readonly string DummyHash = HashPassword(GenerateRandomPassword(16), DummySalt);
+
+    public static void VerifyDummyPassword(string? inputPassword) =>
+        VerifyPassword(inputPassword ?? string.Empty, DummyHash, DummySalt);
+
     public static bool VerifyPassword(string inputPassword, string storedHash, string storedSalt)
     {
         var saltBytes = Convert.FromBase64String(storedSalt);

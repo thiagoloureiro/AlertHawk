@@ -17,7 +17,8 @@ public class MetricsApiClient : IMetricsApiClient, IDisposable
     private readonly string _clusterEnvironment;
     private readonly AsyncRetryPolicy<HttpResponseMessage> _retryPolicy;
 
-    public MetricsApiClient(string apiBaseUrl, string clusterName, string? clusterEnvironment = null)
+    public MetricsApiClient(string apiBaseUrl, string clusterName, string? clusterEnvironment = null,
+        string? apiKey = null)
     {
         if (string.IsNullOrWhiteSpace(apiBaseUrl))
         {
@@ -26,6 +27,12 @@ public class MetricsApiClient : IMetricsApiClient, IDisposable
         if (string.IsNullOrWhiteSpace(clusterName))
         {
             throw new ArgumentException("Cluster name is required.", nameof(clusterName));
+        }
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            throw new ArgumentException(
+                "API key is required. Set METRICS_API_KEY (or ApiKey) to the same value configured on the Metrics API.",
+                nameof(apiKey));
         }
 
         _apiBaseUrl = apiBaseUrl.TrimEnd('/');
@@ -40,6 +47,7 @@ public class MetricsApiClient : IMetricsApiClient, IDisposable
         _httpClient.DefaultRequestHeaders.Add("Accept-Encoding", "br");
         _httpClient.DefaultRequestHeaders.Add("Connection", "keep-alive");
         _httpClient.DefaultRequestHeaders.Add("Accept", "*/*");
+        _httpClient.DefaultRequestHeaders.Add("X-Api-Key", apiKey.Trim());
 
         // Configure retry policy with exponential backoff
         _retryPolicy = Policy

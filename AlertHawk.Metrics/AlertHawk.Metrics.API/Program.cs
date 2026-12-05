@@ -265,14 +265,25 @@ builder.Services.AddAuthorization(options =>
             ApiKeyAuthenticationHandler.SchemeName);
         policy.RequireAuthenticatedUser();
     });
+
+    options.AddPolicy(MetricsPolicies.Write, policy =>
+    {
+        policy.AddAuthenticationSchemes(ApiKeyAuthenticationHandler.SchemeName);
+        policy.RequireAuthenticatedUser();
+    });
 });
 
 var app = builder.Build();
 var apiKeyValidator = app.Services.GetRequiredService<IApiKeyValidator>();
-app.Logger.LogInformation(
-    apiKeyValidator.IsConfigured
-        ? "API key authentication is configured for metrics read endpoints."
-        : "API key authentication is not configured. Set ApiKey to allow key access to metrics read endpoints.");
+if (!apiKeyValidator.IsConfigured)
+{
+    app.Logger.LogWarning(
+        "ApiKey is not configured. Metrics ingest endpoints require X-Api-Key and will reject all writes until ApiKey is set.");
+}
+else
+{
+    app.Logger.LogInformation("API key authentication is configured for metrics read and ingest endpoints.");
+}
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

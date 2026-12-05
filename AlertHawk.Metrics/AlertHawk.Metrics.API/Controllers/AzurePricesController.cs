@@ -1,3 +1,4 @@
+using AlertHawk.Metrics.API.Authentication;
 using AlertHawk.Metrics.API.Models;
 using AlertHawk.Metrics.API.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -8,7 +9,7 @@ namespace AlertHawk.Metrics.API.Controllers;
 
 [ApiController]
 [Route("api/azure-prices")]
-[AllowAnonymous]
+[Authorize(Policy = MetricsPolicies.Write)]
 public class AzurePricesController : ControllerBase
 {
     private readonly IAzurePricesService _azurePricesService;

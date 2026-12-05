@@ -342,8 +342,21 @@ public class MonitorGroupService : IMonitorGroupService
 
         var content = new StringContent(JsonConvert.SerializeObject(payload), Encoding.UTF8, "application/json");
 
+        // Auth only lets non-admins join a group when the call proves it comes from this service.
+        var serviceKey = Environment.GetEnvironmentVariable("INTERNAL_SERVICE_API_KEY");
+        if (!string.IsNullOrEmpty(serviceKey))
+        {
+            client.DefaultRequestHeaders.Add("X-AlertHawk-Service-Key", serviceKey);
+        }
+
         var authApi = Environment.GetEnvironmentVariable("AUTH_API_URL");
-        await client.PostAsync($"{authApi}api/UsersMonitorGroup/AssignUserToGroup", content);
+        var response = await client.PostAsync($"{authApi}api/UsersMonitorGroup/AssignUserToGroup", content);
+        if (!response.IsSuccessStatusCode)
+        {
+            _logger.LogError(
+                "Auth service refused to assign the creator to monitor group {GroupId} (status {StatusCode}). Check INTERNAL_SERVICE_API_KEY matches on both services.",
+                groupId, response.StatusCode);
+        }
     }
 
     public async Task DeleteUserGroupMonitorListIds(string token, int userGroupMonitorId)

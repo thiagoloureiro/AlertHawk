@@ -30,6 +30,12 @@ public class UsersMonitorGroupRepository : BaseRepository, IUsersMonitorGroupRep
         return await ExecuteQueryAsyncWithParameters<UsersMonitorGroup>(sql, new { userId }) ?? Array.Empty<UsersMonitorGroup>();
     }
 
+    public async Task<bool> GroupHasMembersAsync(int groupMonitorId)
+    {
+        const string sql = "SELECT CASE WHEN EXISTS (SELECT 1 FROM [dbo].[UsersMonitorGroup] WHERE GroupMonitorId = @groupMonitorId) THEN 1 ELSE 0 END";
+        return await ExecuteQueryFirstOrDefaultAsync<int>(sql, new { groupMonitorId }) == 1;
+    }
+
     public async Task DeleteAllByGroupMonitorIdAsync(int groupMonitorId)
     {
         const string sql = "delete [dbo].[UsersMonitorGroup] where GroupMonitorId = @groupMonitorId";

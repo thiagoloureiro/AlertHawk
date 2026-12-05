@@ -192,25 +192,8 @@ public class K8sClientRunner : IK8sClientRunner
 
     public async Task<(bool succeeded, string responseMessage, MonitorHistory monitorHistory)> CallK8S(MonitorK8s monitorK8s)
     {
-        _logger.LogInformation("Loading configuration");
-        var filePath = "kubeconfig/config.yaml";
-        if (!string.IsNullOrEmpty(monitorK8s.KubeConfig))
-        {
-            _logger.LogInformation("Using provided kubeconfig");
-
-            var fileBytes = Convert.FromBase64String(monitorK8s.KubeConfig); // Decode base64 string
-            filePath = Path.Combine("kubeconfig", "config.yaml"); // Define file path
-
-            _logger.LogInformation("Writing kubeconfig to file");
-
-            Directory.CreateDirectory("kubeconfig"); // Ensure directory exists
-
-            await System.IO.File.WriteAllBytesAsync(filePath, fileBytes); // Write decoded bytes to file
-            _logger.LogInformation("Wrote kubeconfig to file");
-        }
-
         _logger.LogInformation("Fetching nodes from Kubernetes");
-        var nodes = await _k8sNodeClient.ListNodesAsync(filePath);
+        var nodes = await _k8sNodeClient.ListNodesAsync(monitorK8s.KubeConfig);
 
         List<K8sNodeStatusModel> nodeStatuses = new List<K8sNodeStatusModel>();
 

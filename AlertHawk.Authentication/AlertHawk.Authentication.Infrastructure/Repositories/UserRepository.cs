@@ -63,7 +63,7 @@ public class UserRepository : BaseRepository, IUserRepository
 
     public async Task<UserDto?> GetUserByToken(string? jwtToken)
     {
-        const string sql = "SELECT Username, Email, IsAdmin FROM Users WHERE Token = @jwtToken";
+        const string sql = "SELECT Id, Username, Email, IsAdmin, LastLogon FROM Users WHERE Token = @jwtToken";
         var user = await ExecuteQueryFirstOrDefaultAsync<User>(sql, new { jwtToken });
         return user == null ? null : new UserDto(user.Id, user.Username, user.Email, user.IsAdmin, user.LastLogon);
     }
@@ -91,7 +91,13 @@ public class UserRepository : BaseRepository, IUserRepository
         var user = await ExecuteQueryFirstOrDefaultAsync<User>(sql,
             new { email = email.ToLower(CultureInfo.InvariantCulture) });
 
-        if (user is null || !PasswordHasher.VerifyPassword(password, user.Password, user.Salt))
+        if (user is null || string.IsNullOrEmpty(user.Password) || string.IsNullOrEmpty(user.Salt))
+        {
+            PasswordHasher.VerifyDummyPassword(password);
+            return null;
+        }
+
+        if (!PasswordHasher.VerifyPassword(password, user.Password, user.Salt))
         {
             return null;
         }
@@ -255,23 +261,66 @@ public class UserRepository : BaseRepository, IUserRepository
         }
     }
 
-    public async Task<string?> ResetPassword(string email)
+    public async Task EnsurePasswordResetColumnsExistAsync()
     {
-        var newPassword = PasswordHasher.GenerateRandomPassword(10);
-        var salt = PasswordHasher.GenerateSalt();
-        var hashedPassword = PasswordHasher.HashPassword(newPassword, salt);
+        const string sql = @"
+IF COL_LENGTH('dbo.Users', 'PasswordResetTokenHash') IS NULL
+BEGIN
+    ALTER TABLE [dbo].[Users] ADD [PasswordResetTokenHash] NVARCHAR(128) NULL;
+END
+IF COL_LENGTH('dbo.Users', 'PasswordResetTokenExpiry') IS NULL
+BEGIN
+    ALTER TABLE [dbo].[Users] ADD [PasswordResetTokenExpiry] DATETIME2 NULL;
+END";
+        await ExecuteNonQueryAsync(sql, new { });
+    }
 
-        const string insertUserSql =
-            @"UPDATE [Users] SET Password = @Password, Salt = @Salt, UpdatedAt = @UpdatedAt WHERE LOWER(email) = LOWER(@email) AND Password IS NOT NULL";
+    public async Task StorePasswordResetToken(string email, string tokenHash, DateTime expiresAt)
+    {
+        const string sql = @"
+UPDATE [Users]
+SET PasswordResetTokenHash = @tokenHash,
+    PasswordResetTokenExpiry = @expiresAt,
+    UpdatedAt = @updatedAt
+WHERE LOWER(Email) = LOWER(@email) AND Password IS NOT NULL";
 
-        var affectedRows = await Execute(insertUserSql, new
+        await ExecuteNonQueryAsync(sql, new
         {
-            Email = email.ToLower(CultureInfo.InvariantCulture),
-            Password = hashedPassword,
-            Salt = salt,
-            UpdatedAt = DateTime.UtcNow
+            email = email.ToLower(CultureInfo.InvariantCulture),
+            tokenHash,
+            expiresAt,
+            updatedAt = DateTime.UtcNow
+        });
+    }
+
+    public async Task<UserDto?> GetByPasswordResetTokenHash(string tokenHash)
+    {
+        const string sql = @"
+SELECT Id, Email, Username, IsAdmin, LastLogon
+FROM Users
+WHERE PasswordResetTokenHash = @tokenHash
+  AND PasswordResetTokenExpiry IS NOT NULL
+  AND PasswordResetTokenExpiry > @now
+  AND Password IS NOT NULL";
+
+        var user = await ExecuteQueryFirstOrDefaultAsync<User>(sql, new
+        {
+            tokenHash,
+            now = DateTime.UtcNow
         });
 
-        return affectedRows > 0 ? newPassword : null;
+        return user == null ? null : new UserDto(user.Id, user.Username, user.Email, user.IsAdmin, user.LastLogon);
+    }
+
+    public async Task ClearPasswordResetToken(Guid userId)
+    {
+        const string sql = @"
+UPDATE [Users]
+SET PasswordResetTokenHash = NULL,
+    PasswordResetTokenExpiry = NULL,
+    UpdatedAt = @updatedAt
+WHERE Id = @userId";
+
+        await ExecuteNonQueryAsync(sql, new { userId, updatedAt = DateTime.UtcNow });
     }
 }

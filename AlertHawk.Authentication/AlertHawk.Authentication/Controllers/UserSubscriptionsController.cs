@@ -132,7 +132,7 @@ public class UserSubscriptionsController : Controller
     private async Task<ObjectResult?> IsUserAdmin()
     {
         var usr = await _getOrCreateUserService.GetUserOrCreateUser(User);
-        if (usr != null && !usr.IsAdmin)
+        if (usr == null || !usr.IsAdmin)
         {
             return StatusCode(StatusCodes.Status403Forbidden,
                 new Message("This user is not authorized to do this operation"));

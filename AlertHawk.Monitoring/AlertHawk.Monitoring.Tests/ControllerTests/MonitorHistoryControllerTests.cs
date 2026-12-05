@@ -1,3 +1,4 @@
+using AlertHawk.Monitoring.Tests.Utils;
 using AlertHawk.Authentication.Domain.Dto;
 using AlertHawk.Monitoring.Controllers;
 using AlertHawk.Monitoring.Domain.Entities;
@@ -19,7 +20,7 @@ public class MonitorHistoryControllerTests
     {
         _mockMonitorService = new Mock<IMonitorService>();
         _mockMonitorHistoryService = new Mock<IMonitorHistoryService>();
-        _controller = new MonitorHistoryController(_mockMonitorService.Object, _mockMonitorHistoryService.Object);
+        _controller = new MonitorHistoryController(_mockMonitorService.Object, _mockMonitorHistoryService.Object, TestAccess.AllowAll());
     }
 
     [Fact]
@@ -97,7 +98,7 @@ public class MonitorHistoryControllerTests
         var monitorHistoryServiceMock = new Mock<IMonitorHistoryService>();
         var user = new UserDto(Id: Guid.NewGuid(), Username: "testuser", Email: "user@user.com", IsAdmin: true);
 
-        var controller = new MonitorHistoryController(monitorServiceMock.Object, monitorHistoryServiceMock.Object)
+        var controller = new MonitorHistoryController(monitorServiceMock.Object, monitorHistoryServiceMock.Object, TestAccess.Real(monitorServiceMock.Object))
         {
             ControllerContext = new ControllerContext
             {
@@ -125,7 +126,7 @@ public class MonitorHistoryControllerTests
         var monitorHistoryServiceMock = new Mock<IMonitorHistoryService>();
         var user = new UserDto(Id: Guid.NewGuid(), Username: "testuser", Email: "user@user.com", IsAdmin: false);
 
-        var controller = new MonitorHistoryController(monitorServiceMock.Object, monitorHistoryServiceMock.Object)
+        var controller = new MonitorHistoryController(monitorServiceMock.Object, monitorHistoryServiceMock.Object, TestAccess.Real(monitorServiceMock.Object))
         {
             ControllerContext = new ControllerContext
             {
@@ -152,7 +153,7 @@ public class MonitorHistoryControllerTests
         var monitorServiceMock = new Mock<IMonitorService>();
         var monitorHistoryServiceMock = new Mock<IMonitorHistoryService>();
 
-        var controller = new MonitorHistoryController(monitorServiceMock.Object, monitorHistoryServiceMock.Object)
+        var controller = new MonitorHistoryController(monitorServiceMock.Object, monitorHistoryServiceMock.Object, TestAccess.Real(monitorServiceMock.Object))
         {
             ControllerContext = new ControllerContext
             {
@@ -214,7 +215,7 @@ public class MonitorHistoryControllerTests
         var monitorHistoryServiceMock = new Mock<IMonitorHistoryService>();
         var user = new UserDto(Id: Guid.NewGuid(), Username: "testuser", Email: "user@user.com", IsAdmin: true);
 
-        var controller = new MonitorHistoryController(monitorServiceMock.Object, monitorHistoryServiceMock.Object)
+        var controller = new MonitorHistoryController(monitorServiceMock.Object, monitorHistoryServiceMock.Object, TestAccess.Real(monitorServiceMock.Object))
         {
             ControllerContext = new ControllerContext
             {
@@ -244,7 +245,7 @@ public class MonitorHistoryControllerTests
         var monitorHistoryServiceMock = new Mock<IMonitorHistoryService>();
         var user = new UserDto(Id: Guid.NewGuid(), Username: "testuser", Email: "user@user.com", IsAdmin: false);
 
-        var controller = new MonitorHistoryController(monitorServiceMock.Object, monitorHistoryServiceMock.Object)
+        var controller = new MonitorHistoryController(monitorServiceMock.Object, monitorHistoryServiceMock.Object, TestAccess.Real(monitorServiceMock.Object))
         {
             ControllerContext = new ControllerContext
             {
