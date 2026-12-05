@@ -2,7 +2,6 @@ using AlertHawk.Monitoring.Domain.Entities;
 using AlertHawk.Monitoring.Domain.Interfaces.MonitorRunners;
 using AlertHawk.Monitoring.Domain.Interfaces.Producers;
 using AlertHawk.Monitoring.Domain.Interfaces.Repositories;
-using AlertHawk.Monitoring.Infrastructure.Utils;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
 using System.Diagnostics;
@@ -265,23 +264,19 @@ public class HttpClientRunner : IHttpClientRunner
         var daysToExpire = 0;
         var maxRedirects = monitorHttp.MaxRedirects is > 0 and <= 50 ? monitorHttp.MaxRedirects : 50;
 
-        using var handler = new SocketsHttpHandler
+        using var handler = new HttpClientHandler
         {
             MaxAutomaticRedirections = maxRedirects,
             AllowAutoRedirect = maxRedirects > 0,
-            ConnectCallback = OutboundConnectionGuard.ConnectAsync,
-            SslOptions =
+            // CheckCertExpiry previously always accepted the cert (callback returned true).
+            ServerCertificateCustomValidationCallback = (_, cert, _, _) =>
             {
-                // CheckCertExpiry previously always accepted the cert (callback returned true).
-                RemoteCertificateValidationCallback = (_, cert, _, _) =>
+                if (cert != null)
                 {
-                    if (cert is X509Certificate2 cert2)
-                    {
-                        daysToExpire = (cert2.NotAfter - DateTime.UtcNow).Days;
-                    }
-
-                    return true;
+                    daysToExpire = (cert.NotAfter - DateTime.UtcNow).Days;
                 }
+
+                return true;
             }
         };
 

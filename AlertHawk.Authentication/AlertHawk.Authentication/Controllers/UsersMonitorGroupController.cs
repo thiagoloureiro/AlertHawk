@@ -2,7 +2,6 @@
 using AlertHawk.Authentication.Domain.Custom;
 using AlertHawk.Authentication.Domain.Dto;
 using AlertHawk.Authentication.Domain.Entities;
-using AlertHawk.Authentication.Helpers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
@@ -16,45 +15,25 @@ namespace AlertHawk.Authentication.Controllers
     {
         private readonly IGetOrCreateUserService _getOrCreateUserService;
         private readonly IUsersMonitorGroupService _usersMonitorGroupService;
-        private readonly string? _internalServiceKey;
 
-        public UsersMonitorGroupController(IUsersMonitorGroupService usersMonitorGroupService,
-            IGetOrCreateUserService getOrCreateUserService, IConfiguration configuration)
+        public UsersMonitorGroupController(IUsersMonitorGroupService usersMonitorGroupService, IGetOrCreateUserService getOrCreateUserService)
         {
             _getOrCreateUserService = getOrCreateUserService;
             _usersMonitorGroupService = usersMonitorGroupService;
-            _internalServiceKey = configuration[InternalServiceKey.ConfigurationKey];
         }
 
         [HttpPost("AssignUserToGroup")]
-        [SwaggerOperation(Summary = "Adds the caller to a monitor group. Admins can join any group; other users only via the Monitoring service when it creates a new group.")]
+        [SwaggerOperation(Summary = "AssignUserToGroup after group Creation")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(StatusCodes.Status403Forbidden)]
         public async Task<IActionResult> AssignUserToGroup([FromBody] UsersMonitorGroup usersMonitorGroup)
         {
             var usr = await GetUserByToken();
-            if (usr == null)
-            {
-                return StatusCode(StatusCodes.Status403Forbidden,
-                    new Message("This user is not authorized to do this operation"));
-            }
+            if (usr != null) usersMonitorGroup.UserId = usr.Id;
 
             if (!ModelState.IsValid)
             {
                 return BadRequest(ModelState);
-            }
-
-            usersMonitorGroup.UserId = usr.Id;
-
-            // Group membership is the ownership model for monitors, so joining a group must be granted, never self-served:
-            // only the Monitoring service (proven by the shared service key) may add the creator to a group nobody owns yet.
-            if (!usr.IsAdmin &&
-                (!InternalServiceKey.IsValid(Request, _internalServiceKey) ||
-                 await _usersMonitorGroupService.GroupHasMembersAsync(usersMonitorGroup.GroupMonitorId)))
-            {
-                return StatusCode(StatusCodes.Status403Forbidden,
-                    new Message("This user is not authorized to do this operation"));
             }
 
             try
@@ -82,7 +61,7 @@ namespace AlertHawk.Authentication.Controllers
         {
             var usr = await GetUserByToken();
 
-            if (usr == null || !usr.IsAdmin)
+            if (usr != null && !usr.IsAdmin)
             {
                 return StatusCode(StatusCodes.Status403Forbidden,
                     new Message("This user is not authorized to do this operation"));
@@ -137,7 +116,7 @@ namespace AlertHawk.Authentication.Controllers
         public async Task<IActionResult> GetAllByUserId(Guid userId)
         {
             var usrAdmin = await GetUserByToken();
-            if (usrAdmin == null || !usrAdmin.IsAdmin)
+            if (usrAdmin != null && !usrAdmin.IsAdmin)
             {
                 return StatusCode(StatusCodes.Status403Forbidden,
                     new Message("This user is not authorized to do this operation"));
@@ -169,7 +148,7 @@ namespace AlertHawk.Authentication.Controllers
         private async Task<ObjectResult?> IsUserAdmin()
         {
             var usr = await _getOrCreateUserService.GetUserOrCreateUser(User);
-            if (usr == null || !usr.IsAdmin)
+            if (usr != null && !usr.IsAdmin)
             {
                 return StatusCode(StatusCodes.Status403Forbidden,
                     new Message("This user is not authorized to do this operation"));

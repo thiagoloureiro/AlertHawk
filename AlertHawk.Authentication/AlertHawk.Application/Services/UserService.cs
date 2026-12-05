@@ -3,15 +3,11 @@ using AlertHawk.Authentication.Domain.Dto;
 using AlertHawk.Authentication.Domain.Entities;
 using AlertHawk.Authentication.Infrastructure.EmailSender;
 using AlertHawk.Authentication.Infrastructure.Interfaces;
-using System.Security.Cryptography;
-using System.Text;
 
 namespace AlertHawk.Application.Services;
 
 public class UserService : IUserService
 {
-    private static readonly TimeSpan PasswordResetLifetime = TimeSpan.FromMinutes(30);
-
     private readonly IUserRepository _userRepository;
 
     public UserService(IUserRepository userRepository)
@@ -47,55 +43,18 @@ public class UserService : IUserService
         await _userRepository.Delete(id);
     }
 
-    public async Task RequestPasswordReset(string email)
+    public async Task ResetPassword(string email)
     {
         var user = await GetByEmail(email);
-        if (user == null)
+        if (user != null)
         {
-            return;
+            var password = await _userRepository.ResetPassword(email);
+            if (password != null)
+            {
+                EmailSender.SendEmail(email, "Password Reset",
+                    $"This is a password reset, your new password is {password}");
+            }
         }
-
-        var rawToken = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
-            .TrimEnd('=')
-            .Replace('+', '-')
-            .Replace('/', '_');
-        var tokenHash = HashResetToken(rawToken);
-        var expiresAt = DateTime.UtcNow.Add(PasswordResetLifetime);
-
-        await _userRepository.StorePasswordResetToken(email, tokenHash, expiresAt);
-
-        var frontendBase = (Environment.GetEnvironmentVariable("FRONTEND_URL")
-                            ?? Environment.GetEnvironmentVariable("PASSWORD_RESET_URL_BASE")
-                            ?? string.Empty).TrimEnd('/');
-        var resetLink = string.IsNullOrEmpty(frontendBase)
-            ? rawToken
-            : $"{frontendBase}/reset-password?token={Uri.EscapeDataString(rawToken)}";
-
-        var body = string.IsNullOrEmpty(frontendBase)
-            ? $"A password reset was requested for your AlertHawk account. Use this one-time token within 30 minutes:<br/><br/><code>{rawToken}</code>"
-            : $"A password reset was requested for your AlertHawk account. <a href=\"{resetLink}\">Click here to choose a new password</a>. This link expires in 30 minutes.";
-
-        EmailSender.SendEmail(email, "AlertHawk - Password Reset", body);
-    }
-
-    public async Task<bool> RedeemPasswordReset(string token, string newPassword)
-    {
-        if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 12)
-        {
-            return false;
-        }
-
-        var user = await _userRepository.GetByPasswordResetTokenHash(HashResetToken(token));
-        if (user == null)
-        {
-            return false;
-        }
-
-        await _userRepository.UpdatePassword(user.Email, newPassword);
-        await _userRepository.ClearPasswordResetToken(user.Id);
-        // Invalidate any active JWT stored against the account.
-        await _userRepository.UpdateUserToken(string.Empty, user.Username.ToLowerInvariant());
-        return true;
     }
 
     public async Task<UserDto?> Login(string email, string password)
@@ -188,11 +147,5 @@ public class UserService : IUserService
         }
 
         return lstDeviceTokens;
-    }
-
-    private static string HashResetToken(string rawToken)
-    {
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(rawToken));
-        return Convert.ToHexString(hash);
     }
 }

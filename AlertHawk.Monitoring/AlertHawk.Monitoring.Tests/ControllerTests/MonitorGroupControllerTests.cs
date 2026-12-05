@@ -1,4 +1,3 @@
-using AlertHawk.Monitoring.Tests.Utils;
 using AlertHawk.Monitoring.Controllers;
 using AlertHawk.Monitoring.Domain.Entities;
 using AlertHawk.Monitoring.Domain.Interfaces.Services;
@@ -16,7 +15,7 @@ public class MonitorGroupControllerTests
     public MonitorGroupControllerTests()
     {
         _mockMonitorGroupService = new Mock<IMonitorGroupService>();
-        _controller = new MonitorGroupController(_mockMonitorGroupService.Object, TestAccess.AllowAll());
+        _controller = new MonitorGroupController(_mockMonitorGroupService.Object);
     }
 
     [Fact]

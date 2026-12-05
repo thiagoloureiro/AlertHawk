@@ -1,5 +1,7 @@
-﻿using AlertHawk.Monitoring.Domain.Entities;
+﻿using AlertHawk.Authentication.Domain.Custom;
+using AlertHawk.Monitoring.Domain.Entities;
 using AlertHawk.Monitoring.Domain.Interfaces.Services;
+using AlertHawk.Monitoring.Infrastructure.Utils;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
@@ -9,18 +11,15 @@ namespace AlertHawk.Monitoring.Controllers
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
-    public class MonitorHistoryController : MonitoringControllerBase
+    public class MonitorHistoryController : ControllerBase
     {
         private readonly IMonitorService _monitorService;
         private readonly IMonitorHistoryService _monitorHistoryService;
-        private readonly IMonitorAccessService _monitorAccessService;
 
-        public MonitorHistoryController(IMonitorService monitorService, IMonitorHistoryService monitorHistoryService,
-            IMonitorAccessService monitorAccessService)
+        public MonitorHistoryController(IMonitorService monitorService, IMonitorHistoryService monitorHistoryService)
         {
             _monitorService = monitorService;
             _monitorHistoryService = monitorHistoryService;
-            _monitorAccessService = monitorAccessService;
         }
 
         [SwaggerOperation(Summary = "Retrieves the history of the Monitor, limited to 10k rows")]
@@ -28,11 +27,6 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpGet("MonitorHistory/{id}")]
         public async Task<IActionResult> GetMonitorHistory(int id)
         {
-            if (!await _monitorAccessService.CanAccessMonitor(JwtToken, id))
-            {
-                return AccessDenied();
-            }
-
             var result = await _monitorHistoryService.GetMonitorHistory(id);
             return Ok(result);
         }
@@ -42,11 +36,6 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpGet("MonitorHistoryByIdDays/{id}/{days}/{downSampling}/{downSamplingFactor}")]
         public async Task<IActionResult> GetMonitorHistory(int id, int days, bool downSampling = false, int downSamplingFactor = 1)
         {
-            if (!await _monitorAccessService.CanAccessMonitor(JwtToken, id))
-            {
-                return AccessDenied();
-            }
-
             var result = await _monitorHistoryService.GetMonitorHistory(id, days, downSampling, downSamplingFactor);
             return Ok(result);
         }
@@ -56,11 +45,6 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpGet("MonitorHistoryByIdDays/{id}/{days}")]
         public async Task<IActionResult> GetMonitorHistory(int id, int days)
         {
-            if (!await _monitorAccessService.CanAccessMonitor(JwtToken, id))
-            {
-                return AccessDenied();
-            }
-
             var result = await _monitorHistoryService.GetMonitorHistory(id, days, false, 0);
             return Ok(result);
         }
@@ -70,12 +54,7 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpGet("MonitorDashboardData/{id}")]
         public async Task<IActionResult> GetMonitorDashboardData(int id)
         {
-            if (!await _monitorAccessService.CanAccessMonitor(JwtToken, id))
-            {
-                return AccessDenied();
-            }
-
-            var monitor = (await _monitorService.GetMonitorList()).FirstOrDefault(x => x.Id == id);
+            var monitor = _monitorService.GetMonitorList().Result.FirstOrDefault(x => x.Id == id);
             var result = await _monitorService.GetMonitorDashboardData(id, monitor);
             return Ok(result);
         }
@@ -86,13 +65,6 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpPost("MonitorDashboardDataList")]
         public async Task<IActionResult> GetMonitorDashboardDataList([FromBody] List<int> ids)
         {
-            var jwtToken = JwtToken;
-            if (!await _monitorAccessService.IsAdmin(jwtToken))
-            {
-                var accessible = await _monitorAccessService.GetAccessibleMonitorIds(jwtToken);
-                ids = ids.Where(accessible.Contains).ToList();
-            }
-
             var result = await _monitorService.GetMonitorDashboardDataList(ids);
             return Ok(result);
         }
@@ -101,9 +73,12 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpDelete]
         public async Task<IActionResult> DeleteMonitorHistory(int days)
         {
-            if (!await _monitorAccessService.IsAdmin(JwtToken))
+            var isAdmin = await IsUserAdmin();
+
+            if (!isAdmin)
             {
-                return AccessDenied();
+                return StatusCode(StatusCodes.Status403Forbidden,
+                    new Message("This user is not authorized to do this operation"));
             }
 
             await _monitorHistoryService.DeleteMonitorHistory(days);
@@ -133,9 +108,12 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpPost("SetMonitorHistoryRetention")]
         public async Task<IActionResult> SetMonitorHistoryRetention([FromBody] MonitorSettings settings)
         {
-            if (!await _monitorAccessService.IsAdmin(JwtToken))
+            var isAdmin = await IsUserAdmin();
+
+            if (!isAdmin)
             {
-                return AccessDenied();
+                return StatusCode(StatusCodes.Status403Forbidden,
+                    new Message("This user is not authorized to do this operation"));
             }
 
             await _monitorHistoryService.SetMonitorHistoryRetention(settings.HistoryDaysRetention);
@@ -147,13 +125,26 @@ namespace AlertHawk.Monitoring.Controllers
         [SwaggerOperation(Summary = "Get the latest security headers for a given HTTP monitor")]
         public async Task<IActionResult> GetMonitorSecurityHeaders(int id)
         {
-            if (!await _monitorAccessService.CanAccessMonitor(JwtToken, id))
-            {
-                return AccessDenied();
-            }
-
             var monitorHeaders = await _monitorHistoryService.GetMonitorSecurityHeaders(id);
             return Ok(monitorHeaders);
+        }
+
+        private async Task<bool> IsUserAdmin()
+        {
+            var jwtToken = TokenUtils.GetJwtToken(Request.Headers["Authorization"].ToString());
+            if (string.IsNullOrEmpty(jwtToken))
+            {
+                return false;
+            }
+
+            var user = await _monitorService.GetUserDetailsByToken(jwtToken);
+
+            if (user == null)
+            {
+                return false;
+            }
+
+            return user.IsAdmin;
         }
     }
 }

@@ -3,7 +3,6 @@ using AlertHawk.Authentication.Domain.Custom;
 using AlertHawk.Authentication.Domain.Entities;
 using AlertHawk.Authentication.Infrastructure.Utils;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 using Swashbuckle.AspNetCore.Annotations;
 
 namespace AlertHawk.Authentication.Controllers
@@ -22,7 +21,6 @@ namespace AlertHawk.Authentication.Controllers
         }
 
         [HttpPost("refreshToken")]
-        [EnableRateLimiting("auth")]
         [SwaggerOperation(Summary = "Refresh User Token")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(Message), StatusCodes.Status400BadRequest)]
@@ -31,14 +29,8 @@ namespace AlertHawk.Authentication.Controllers
             try
             {
                 var jwtToken = TokenUtils.GetJwtToken(Request.Headers["Authorization"].ToString());
-                if (string.IsNullOrEmpty(jwtToken) ||
-                    !_jwtTokenService.TryValidateToken(jwtToken, allowExpired: true, out _))
-                {
-                    return BadRequest(new Message("Invalid token."));
-                }
-
-                // Still require the token to be the one currently stored for the user (revocation / rotation).
                 var user = await _userService.GetUserByToken(jwtToken);
+
                 if (user is null)
                 {
                     return BadRequest(new Message("Invalid token."));
@@ -57,7 +49,6 @@ namespace AlertHawk.Authentication.Controllers
         }
 
         [HttpPost("login")]
-        [EnableRateLimiting("auth")]
         [SwaggerOperation(Summary = "Authenticate User")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(Message), StatusCodes.Status400BadRequest)]

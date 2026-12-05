@@ -1,5 +1,6 @@
 ﻿using AlertHawk.Monitoring.Domain.Entities;
 using AlertHawk.Monitoring.Domain.Interfaces.Services;
+using AlertHawk.Monitoring.Infrastructure.Utils;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
@@ -9,33 +10,23 @@ namespace AlertHawk.Monitoring.Controllers
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
-    public class MonitorGroupController : MonitoringControllerBase
+    public class MonitorGroupController : ControllerBase
     {
         private readonly IMonitorGroupService _monitorGroupService;
-        private readonly IMonitorAccessService _monitorAccessService;
 
-        public MonitorGroupController(IMonitorGroupService monitorGroupService,
-            IMonitorAccessService monitorAccessService)
+        public MonitorGroupController(IMonitorGroupService monitorGroupService)
         {
             _monitorGroupService = monitorGroupService;
-            _monitorAccessService = monitorAccessService;
         }
 
-        [SwaggerOperation(Summary = "Retrieves a List of all Monitor Groups (admins get every group, users get their own)")]
+        [SwaggerOperation(Summary = "Retrieves a List of all Monitor Groups")]
         [ProducesResponseType(typeof(IEnumerable<MonitorGroup>), StatusCodes.Status200OK)]
         [HttpGet("monitorGroupList")]
         [Authorize]
         public async Task<IActionResult> GetMonitorGroupList()
         {
-            var jwtToken = JwtToken;
             var result = await _monitorGroupService.GetMonitorGroupList();
-            if (await _monitorAccessService.IsAdmin(jwtToken))
-            {
-                return Ok(result);
-            }
-
-            var groupIds = await _monitorAccessService.GetAccessibleGroupIds(jwtToken);
-            return Ok(result?.Where(g => groupIds.Contains(g.Id)));
+            return Ok(result);
         }
 
         [SwaggerOperation(Summary =
@@ -45,7 +36,7 @@ namespace AlertHawk.Monitoring.Controllers
         [Authorize]
         public async Task<IActionResult> GetMonitorGroupListByUser()
         {
-            var jwtToken = JwtToken;
+            var jwtToken = TokenUtils.GetJwtToken(Request.Headers["Authorization"].ToString());
             if (jwtToken == null)
             {
                 return BadRequest("Invalid Token");
@@ -62,7 +53,7 @@ namespace AlertHawk.Monitoring.Controllers
         [Authorize]
         public async Task<IActionResult> GetMonitorDashboardGroupListByUser()
         {
-            var jwtToken = JwtToken;
+            var jwtToken = TokenUtils.GetJwtToken(Request.Headers["Authorization"].ToString());
             if (jwtToken == null)
             {
                 return BadRequest("Invalid Token");
@@ -80,7 +71,7 @@ namespace AlertHawk.Monitoring.Controllers
         public async Task<IActionResult> GetMonitorDashboardGroupListByUser(
             MonitorEnvironment environment = MonitorEnvironment.Production)
         {
-            var jwtToken = JwtToken;
+            var jwtToken = TokenUtils.GetJwtToken(Request.Headers["Authorization"].ToString());
             if (jwtToken == null)
             {
                 return BadRequest("Invalid Token");
@@ -95,11 +86,6 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpGet("monitorGroup/{id}")]
         public async Task<IActionResult> GetMonitorGroupById(int id)
         {
-            if (!await _monitorAccessService.CanAccessGroup(JwtToken, id))
-            {
-                return AccessDenied();
-            }
-
             var result = await _monitorGroupService.GetMonitorGroupById(id);
             return Ok(result);
         }
@@ -109,14 +95,6 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpPost("addMonitorToGroup")]
         public async Task<IActionResult> AddMonitorToGroup([FromBody] MonitorGroupItems monitorGroupItems)
         {
-            // Moving a monitor needs rights on both the monitor (its current group) and the destination group.
-            var jwtToken = JwtToken;
-            if (!await _monitorAccessService.CanAccessMonitor(jwtToken, monitorGroupItems.MonitorId) ||
-                !await _monitorAccessService.CanAccessGroup(jwtToken, monitorGroupItems.MonitorGroupId))
-            {
-                return AccessDenied();
-            }
-
             await _monitorGroupService.AddMonitorToGroup(monitorGroupItems);
             return Ok();
         }
@@ -126,7 +104,7 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpPost("addMonitorGroup")]
         public async Task<IActionResult> AddMonitorGroup([FromBody] MonitorGroup monitorGroup)
         {
-            var jwtToken = JwtToken;
+            var jwtToken = TokenUtils.GetJwtToken(Request.Headers["Authorization"].ToString());
             if (jwtToken == null)
             {
                 return BadRequest("Invalid Token");
@@ -141,11 +119,6 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpPost("updateMonitorGroup")]
         public async Task<IActionResult> UpdateMonitorGroup([FromBody] MonitorGroup monitorGroup)
         {
-            if (!await _monitorAccessService.CanAccessGroup(JwtToken, monitorGroup.Id))
-            {
-                return AccessDenied();
-            }
-
             await _monitorGroupService.UpdateMonitorGroup(monitorGroup);
             return Ok();
         }
@@ -155,15 +128,10 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpDelete("deleteMonitorGroup/{id}")]
         public async Task<IActionResult> DeleteMonitorGroup(int id)
         {
-            var jwtToken = JwtToken;
+            var jwtToken = TokenUtils.GetJwtToken(Request.Headers["Authorization"].ToString());
             if (jwtToken == null)
             {
                 return BadRequest("Invalid Token");
-            }
-
-            if (!await _monitorAccessService.CanAccessGroup(jwtToken, id))
-            {
-                return AccessDenied();
             }
 
             var monitorGroup = await _monitorGroupService.GetMonitorGroupById(id);
@@ -185,11 +153,6 @@ namespace AlertHawk.Monitoring.Controllers
         [HttpDelete("removeMonitorFromGroup")]
         public async Task<IActionResult> RemoveMonitorFromGroup([FromBody] MonitorGroupItems monitorGroupItems)
         {
-            if (!await _monitorAccessService.CanAccessGroup(JwtToken, monitorGroupItems.MonitorGroupId))
-            {
-                return AccessDenied();
-            }
-
             await _monitorGroupService.RemoveMonitorFromGroup(monitorGroupItems);
             return Ok();
         }

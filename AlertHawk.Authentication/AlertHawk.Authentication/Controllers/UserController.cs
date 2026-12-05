@@ -4,7 +4,6 @@ using AlertHawk.Authentication.Domain.Dto;
 using AlertHawk.Authentication.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 using Swashbuckle.AspNetCore.Annotations;
 
 namespace AlertHawk.Authentication.Controllers;
@@ -24,7 +23,6 @@ public class UserController : ControllerBase
     }
 
     [AllowAnonymous]
-    [EnableRateLimiting("auth")]
     [HttpPost("create")]
     [SwaggerOperation(Summary = "Create User")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -142,9 +140,8 @@ public class UserController : ControllerBase
     }
 
     [AllowAnonymous]
-    [EnableRateLimiting("auth")]
     [HttpPost("resetPassword/{email}")]
-    [SwaggerOperation(Summary = "Request a single-use password reset link (always returns 200 to avoid account enumeration)")]
+    [SwaggerOperation(Summary = "Reset Password")]
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
     public async Task<IActionResult> ResetPassword(string email)
     {
@@ -154,35 +151,14 @@ public class UserController : ControllerBase
             return BadRequest(new Message("Login is disabled."));
         }
 
-        await _userService.RequestPasswordReset(email);
-        return Ok();
-    }
+        var user = await _userService.GetByEmail(email);
 
-    [AllowAnonymous]
-    [EnableRateLimiting("auth")]
-    [HttpPost("redeemPasswordReset")]
-    [SwaggerOperation(Summary = "Redeem a password reset token and set a new password")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> RedeemPasswordReset([FromBody] PasswordResetRedeem request)
-    {
-        var enabledLoginAuth = Environment.GetEnvironmentVariable("ENABLED_LOGIN_AUTH")?.ToLower() ?? "true";
-        if (enabledLoginAuth == "false")
+        if (user == null)
         {
-            return BadRequest(new Message("Login is disabled."));
+            return Ok();
         }
 
-        if (!ModelState.IsValid)
-        {
-            return BadRequest(ModelState);
-        }
-
-        var redeemed = await _userService.RedeemPasswordReset(request.Token, request.NewPassword);
-        if (!redeemed)
-        {
-            return BadRequest(new Message("Invalid or expired reset token."));
-        }
-
+        await _userService.ResetPassword(email);
         return Ok();
     }
 

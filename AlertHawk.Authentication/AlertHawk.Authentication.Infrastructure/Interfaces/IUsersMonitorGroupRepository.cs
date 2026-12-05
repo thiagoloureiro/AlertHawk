@@ -11,6 +11,4 @@ public interface IUsersMonitorGroupRepository
     Task<IEnumerable<UsersMonitorGroup>> GetAsync(Guid userId);
 
     Task DeleteAllByGroupMonitorIdAsync(int groupMonitorId);
-
-    Task<bool> GroupHasMembersAsync(int groupMonitorId);
 }

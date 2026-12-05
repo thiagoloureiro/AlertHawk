@@ -32,8 +32,6 @@ public class UsersMonitorGroupService(IUsersMonitorGroupRepository repository) :
 
     public async Task<IEnumerable<UsersMonitorGroup>> GetAsync(Guid userId) => await repository.GetAsync(userId);
 
-    public async Task<bool> GroupHasMembersAsync(int groupId) => await repository.GroupHasMembersAsync(groupId);
-
     public async Task DeleteAllByGroupMonitorIdAsync(int groupId)
     {
         await repository.DeleteAllByGroupMonitorIdAsync(groupId);

@@ -1,7 +1,6 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using AlertHawk.Notification.Domain.Entities;
 using AlertHawk.Notification.Domain.Interfaces.Notifiers;
-using AlertHawk.Notification.Infrastructure.Utils;
 using Polly;
 using System.Text;
 using System.Text.Json;
@@ -31,24 +30,11 @@ namespace AlertHawk.Notification.Infrastructure.Notifiers
 
         public async Task SendNotification(NotificationSend notification, NotificationWebHook webHook)
         {
-            if (string.IsNullOrWhiteSpace(webHook.WebHookUrl) ||
-                !Uri.TryCreate(webHook.WebHookUrl, UriKind.Absolute, out var uri) ||
-                (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-            {
-                throw new OutboundConnectionBlockedException("Webhook URL must be an absolute http(s) URL");
-            }
+            var headersString = string.Join(", ", webHook.Headers.Select(header => $"{header.Item1}: {header.Item2}"));
 
-            // Resolve before the request so blocked hosts fail closed without attempting a connection.
-            await OutboundConnectionGuard.ResolveAllowedAsync(uri.DnsSafeHost, CancellationToken.None);
+            Console.WriteLine($"Sending WebHook notification to {webHook.WebHookUrl} headers: {headersString} body: {webHook.Body}, message: {webHook.Message}");
 
-            Console.WriteLine($"Sending WebHook notification to {uri.Host}");
-
-            using var handler = new SocketsHttpHandler
-            {
-                ConnectCallback = OutboundConnectionGuard.ConnectAsync,
-                AllowAutoRedirect = false
-            };
-            using HttpClient httpClient = new(handler) { Timeout = TimeSpan.FromSeconds(30) };
+            using HttpClient httpClient = new();
 
             StringContent? content = null;
 
@@ -69,20 +55,18 @@ namespace AlertHawk.Notification.Infrastructure.Notifiers
                 Body = webHook.Body!
             };
 
-            var body = JsonSerializer.Serialize(request);
-            content = new StringContent(body, Encoding.UTF8, "application/json");
+            if (request != null)
+            {
+                var body = JsonSerializer.Serialize(request);
+                content = new StringContent(body, Encoding.UTF8, "application/json");
+            }
 
             if (webHook.Headers != null)
             {
-                foreach (var header in webHook.Headers)
+                var newHeaders = webHook.Headers;
+                foreach (var header in newHeaders)
                 {
-                    if (string.Equals(header.Item1, "Host", StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(header.Item1, "Content-Length", StringComparison.OrdinalIgnoreCase))
-                    {
-                        continue;
-                    }
-
-                    httpClient.DefaultRequestHeaders.TryAddWithoutValidation(header.Item1, header.Item2);
+                    httpClient.DefaultRequestHeaders.Add(header.Item1, header.Item2);
                 }
             }
 

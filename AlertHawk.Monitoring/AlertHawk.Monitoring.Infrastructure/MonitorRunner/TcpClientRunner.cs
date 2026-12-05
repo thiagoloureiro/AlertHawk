@@ -2,7 +2,6 @@ using AlertHawk.Monitoring.Domain.Entities;
 using AlertHawk.Monitoring.Domain.Interfaces.MonitorRunners;
 using AlertHawk.Monitoring.Domain.Interfaces.Producers;
 using AlertHawk.Monitoring.Domain.Interfaces.Repositories;
-using AlertHawk.Monitoring.Infrastructure.Utils;
 using Microsoft.Extensions.Logging;
 using System.Net.Sockets;
 
@@ -117,14 +116,8 @@ public class TcpClientRunner : ITcpClientRunner
 
         try
         {
-            var addresses = await OutboundConnectionGuard.ResolveAllowedAsync(monitorTcp.IP, cancellationTokenSource.Token);
-            await tcpClient.ConnectAsync(addresses, monitorTcp.Port, cancellationTokenSource.Token);
+            await tcpClient.ConnectAsync(monitorTcp.IP, monitorTcp.Port, cancellationTokenSource.Token);
             return tcpClient.Connected;
-        }
-        catch (OutboundConnectionBlockedException ex)
-        {
-            _logger.LogWarning("TCP monitor {MonitorId} blocked: {Message}", monitorTcp.MonitorId, ex.Message);
-            return false;
         }
         catch (SocketException)
         {

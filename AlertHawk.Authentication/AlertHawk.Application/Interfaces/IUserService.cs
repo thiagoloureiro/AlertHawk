@@ -13,9 +13,7 @@ public interface IUserService
 
     Task Delete(Guid id);
 
-    Task RequestPasswordReset(string email);
-
-    Task<bool> RedeemPasswordReset(string token, string newPassword);
+    Task ResetPassword(string email);
 
     Task<UserDto?> Login(string email, string password);
 

@@ -3,11 +3,9 @@ using AlertHawk.Authentication.Controllers;
 using AlertHawk.Authentication.Domain.Custom;
 using AlertHawk.Authentication.Domain.Dto;
 using AlertHawk.Authentication.Domain.Entities;
-using AlertHawk.Authentication.Helpers;
 using AlertHawk.Authentication.Tests.Builders;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Configuration;
 using Moq;
 using System.Security.Claims;
 
@@ -18,22 +16,14 @@ namespace AlertHawk.Authentication.Tests.ControllerTests
         private readonly Mock<IUsersMonitorGroupService> _mockUsersMonitorGroupService;
         private readonly Mock<IGetOrCreateUserService> _mockGetOrCreateUserService;
         private readonly UsersMonitorGroupController _controller;
-        private const string ServiceKey = "unit-test-internal-service-key-32chars!!";
 
         public UsersMonitorGroupControllerTests()
         {
             _mockUsersMonitorGroupService = new Mock<IUsersMonitorGroupService>();
             _mockGetOrCreateUserService = new Mock<IGetOrCreateUserService>();
 
-            var configuration = new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    [InternalServiceKey.ConfigurationKey] = ServiceKey
-                })
-                .Build();
-
             _controller = new UsersMonitorGroupController(_mockUsersMonitorGroupService.Object,
-                _mockGetOrCreateUserService.Object, configuration)
+                _mockGetOrCreateUserService.Object)
             {
                 ControllerContext = new ControllerContext()
                 {
@@ -82,9 +72,6 @@ namespace AlertHawk.Authentication.Tests.ControllerTests
         {
             // Arrange
             var usersMonitorGroup = new List<UsersMonitorGroup>();
-            var user = new UsersBuilder().WithUserEmailAndAdminIsTrue("");
-            _mockGetOrCreateUserService.Setup(x => x.GetUserOrCreateUser(It.IsAny<ClaimsPrincipal>()))
-                .ReturnsAsync(user);
             _controller.ModelState.AddModelError("Error", "Invalid model state");
 
             // Act
@@ -262,44 +249,10 @@ namespace AlertHawk.Authentication.Tests.ControllerTests
         }
 
         [Fact]
-        public async Task AssignUserToGroup_NonAdminWithoutServiceKey_ReturnsForbidden()
-        {
-            var usersMonitorGroup = new UsersMonitorGroup { GroupMonitorId = 7 };
-            var user = new UsersBuilder().WithUserEmailAndAdminIsFalse("");
-            _mockGetOrCreateUserService.Setup(x => x.GetUserOrCreateUser(It.IsAny<ClaimsPrincipal>()))
-                .ReturnsAsync(user);
-
-            var result = await _controller.AssignUserToGroup(usersMonitorGroup);
-
-            var forbiddenResult = Assert.IsType<ObjectResult>(result);
-            Assert.Equal(StatusCodes.Status403Forbidden, forbiddenResult.StatusCode);
-            _mockUsersMonitorGroupService.Verify(s => s.AssignUserToGroup(It.IsAny<UsersMonitorGroup>()), Times.Never);
-        }
-
-        [Fact]
-        public async Task AssignUserToGroup_NonAdminWithServiceKeyOnEmptyGroup_ReturnsOk()
-        {
-            var usersMonitorGroup = new UsersMonitorGroup { GroupMonitorId = 7 };
-            var user = new UsersBuilder().WithUserEmailAndAdminIsFalse("");
-            _mockGetOrCreateUserService.Setup(x => x.GetUserOrCreateUser(It.IsAny<ClaimsPrincipal>()))
-                .ReturnsAsync(user);
-            _mockUsersMonitorGroupService.Setup(s => s.GroupHasMembersAsync(7)).ReturnsAsync(false);
-            _controller.HttpContext.Request.Headers[InternalServiceKey.HeaderName] = ServiceKey;
-
-            var result = await _controller.AssignUserToGroup(usersMonitorGroup);
-
-            Assert.IsType<OkResult>(result);
-            _mockUsersMonitorGroupService.Verify(s => s.AssignUserToGroup(It.Is<UsersMonitorGroup>(g => g.UserId == user.Id)), Times.Once);
-        }
-
-        [Fact]
         public async Task AssignUserToGroup_BadRequest_ReturnsBadRequest()
         {
             // Arrange
             var usersMonitorGroup = new UsersMonitorGroup();
-            var user = new UsersBuilder().WithUserEmailAndAdminIsTrue("");
-            _mockGetOrCreateUserService.Setup(x => x.GetUserOrCreateUser(It.IsAny<ClaimsPrincipal>()))
-                .ReturnsAsync(user);
             _controller.ModelState.AddModelError("Error", "Invalid model state");
 
             // Act

@@ -178,40 +178,39 @@ public class UserServiceTests
     }
 
     [Fact]
-    public async Task RequestPasswordReset_UserExists_StoresToken()
+    public async Task ResetPassword_UserExists_SendsEmail()
     {
         // Arrange
-        var email = "testuser@example.com";
-        var user = new UsersBuilder().WithUserEmailAndAdminIsFalse(email);
+        var username = "testuser";
+        var user = new UsersBuilder().WithUserEmailAndAdminIsFalse("testuser@example.com");
+        var newPassword = "newPassword123";
 
-        _mockUserRepository.Setup(repo => repo.GetByEmail(email)).ReturnsAsync(user);
+        _mockUserRepository.Setup(repo => repo.GetByEmail(username)).ReturnsAsync(user);
+        _mockUserRepository.Setup(repo => repo.ResetPassword(username)).ReturnsAsync(newPassword);
 
         // Act
-        await _userService.RequestPasswordReset(email);
+        await _userService.ResetPassword(username);
 
         // Assert
-        _mockUserRepository.Verify(repo => repo.GetByEmail(email), Times.Once);
-        _mockUserRepository.Verify(repo => repo.StorePasswordResetToken(
-            email,
-            It.IsAny<string>(),
-            It.IsAny<DateTime>()), Times.Once);
+
+        _mockUserRepository.Verify(repo => repo.GetByEmail(username), Times.Once);
+        _mockUserRepository.Verify(repo => repo.ResetPassword(username), Times.Once);
     }
 
     [Fact]
-    public async Task RequestPasswordReset_UserDoesNotExist_DoesNotStoreToken()
+    public async Task ResetPassword_UserDoesNotExist_DoesNotSendEmail()
     {
         // Arrange
-        var email = "nonexistentuser@example.com";
+        var username = "nonexistentuser";
 
-        _mockUserRepository.Setup(repo => repo.GetByEmail(email)).ReturnsAsync((UserDto?)null);
+        _mockUserRepository.Setup(repo => repo.GetByEmail(username)).ReturnsAsync(It.IsAny<UserDto>());
 
         // Act
-        await _userService.RequestPasswordReset(email);
+        await _userService.ResetPassword(username);
 
         // Assert
-        _mockUserRepository.Verify(repo => repo.GetByEmail(email), Times.Once);
-        _mockUserRepository.Verify(repo => repo.StorePasswordResetToken(
-            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateTime>()), Times.Never);
+        _mockUserRepository.Verify(repo => repo.GetByEmail(username), Times.Once);
+        _mockUserRepository.Verify(repo => repo.ResetPassword(It.IsAny<string>()), Times.Never);
     }
 
     [Fact]

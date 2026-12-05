@@ -86,9 +86,6 @@ public class UserClustersControllerTests
             UserId = Guid.NewGuid(),
             ClusterName = "cluster1"
         };
-        var user = new UsersBuilder().WithUserEmailAndAdminIsTrue("");
-        _mockGetOrCreateUserService.Setup(x => x.GetUserOrCreateUser(It.IsAny<ClaimsPrincipal>()))
-            .ReturnsAsync(user);
         _controller.ModelState.AddModelError("Error", "Invalid model state");
 
         // Act
@@ -245,9 +242,6 @@ public class UserClustersControllerTests
             UserId = Guid.NewGuid(),
             Clusters = new List<string> { "cluster1" }
         };
-        var user = new UsersBuilder().WithUserEmailAndAdminIsTrue("");
-        _mockGetOrCreateUserService.Setup(x => x.GetUserOrCreateUser(It.IsAny<ClaimsPrincipal>()))
-            .ReturnsAsync(user);
         _controller.ModelState.AddModelError("Error", "Invalid model state");
 
         // Act

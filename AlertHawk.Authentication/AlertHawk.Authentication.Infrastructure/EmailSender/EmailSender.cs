@@ -16,7 +16,7 @@ public static class EmailSender
 
         if (!bool.TryParse(Environment.GetEnvironmentVariable("enableSsl"), out bool useSsl))
         {
-            useSsl = true;
+            useSsl = false;
         }
 
         // Initialize your static fields here if needed

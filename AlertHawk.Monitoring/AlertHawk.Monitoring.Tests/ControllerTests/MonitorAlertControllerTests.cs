@@ -1,4 +1,3 @@
-using AlertHawk.Monitoring.Tests.Utils;
 using AlertHawk.Monitoring.Controllers;
 using AlertHawk.Monitoring.Domain.Entities;
 using AlertHawk.Monitoring.Domain.Interfaces.Services;
@@ -16,7 +15,7 @@ public class MonitorAlertControllerTests
     public MonitorAlertControllerTests()
     {
         _mockMonitorAlertService = new Mock<IMonitorAlertService>();
-        _controller = new MonitorAlertController(_mockMonitorAlertService.Object, TestAccess.AllowAll());
+        _controller = new MonitorAlertController(_mockMonitorAlertService.Object);
     }
 
     [Fact]
